@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, pkgs-unstable, ... }:
 
 {
   home.packages = with pkgs; [
@@ -9,4 +9,9 @@
     tree-sitter
     uv
   ];
+
+  programs.codex = {
+    enable = true;
+    package = pkgs-unstable.codex;
+  };
 }
