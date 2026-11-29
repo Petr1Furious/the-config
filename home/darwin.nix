@@ -15,6 +15,11 @@ lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
+  # nixpkgs' claude wrapper finds CAs only via NIX_SSL_CERT_FILE, which the T3
+  # Code app doesn't copy from the login shell (it copies this one), so its
+  # Claude sessions failed TLS with UNABLE_TO_GET_ISSUER_CERT_LOCALLY.
+  home.sessionVariables.NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
+
   programs.ghostty = {
     enable = true;
     package = pkgs.ghostty-bin;
