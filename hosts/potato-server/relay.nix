@@ -56,16 +56,21 @@ in
     postSetup = ''
       ${pkgs.iproute2}/bin/ip rule add from ${wgSelf} table ${toString tunTable} priority 100 || true
       ${pkgs.iproute2}/bin/ip route replace default dev wg-relay table ${toString tunTable}
-      ${pkgs.iptables}/bin/iptables -t nat -C OUTPUT -d ${relayHost} -p tcp -m tcp ! --dport ${toString mgmtSshPort} -j DNAT --to-destination ${wgSelf} 2>/dev/null \
-        || ${pkgs.iptables}/bin/iptables -t nat -A OUTPUT -d ${relayHost} -p tcp -m tcp ! --dport ${toString mgmtSshPort} -j DNAT --to-destination ${wgSelf}
-      ${pkgs.iptables}/bin/iptables -t nat -C OUTPUT -d ${relayHost} -p udp -m udp ! --dport ${toString wgPort} -j DNAT --to-destination ${wgSelf} 2>/dev/null \
-        || ${pkgs.iptables}/bin/iptables -t nat -A OUTPUT -d ${relayHost} -p udp -m udp ! --dport ${toString wgPort} -j DNAT --to-destination ${wgSelf}
     '';
     postShutdown = ''
       ${pkgs.iproute2}/bin/ip rule del from ${wgSelf} table ${toString tunTable} priority 100 || true
       ${pkgs.iproute2}/bin/ip route flush table ${toString tunTable} || true
-      ${pkgs.iptables}/bin/iptables -t nat -D OUTPUT -d ${relayHost} -p tcp -m tcp ! --dport ${toString mgmtSshPort} -j DNAT --to-destination ${wgSelf} 2>/dev/null || true
-      ${pkgs.iptables}/bin/iptables -t nat -D OUTPUT -d ${relayHost} -p udp -m udp ! --dport ${toString wgPort} -j DNAT --to-destination ${wgSelf} 2>/dev/null || true
+    '';
+  };
+
+  networking.nftables.tables.relay-hairpin = {
+    family = "ip";
+    content = ''
+      chain output {
+        type nat hook output priority dstnat; policy accept;
+        ip daddr ${relayHost} tcp dport != ${toString mgmtSshPort} dnat to ${wgSelf}
+        ip daddr ${relayHost} udp dport != ${toString wgPort} dnat to ${wgSelf}
+      }
     '';
   };
 

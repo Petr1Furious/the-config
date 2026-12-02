@@ -54,6 +54,9 @@
     pkgs.gitMinimal
   ];
 
+  networking.nftables.enable = true;
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
+
   networking.firewall.allowedTCPPorts = [
     22
     80

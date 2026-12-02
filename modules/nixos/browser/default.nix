@@ -154,17 +154,18 @@ in
 
   # Rootless containers egress as the browser uid. Allow only the exit-node
   # proxies; pasta would otherwise expose host loopback and the tailnet.
-  networking.firewall.extraCommands = ''
-    ip46tables -w -D OUTPUT -m owner --uid-owner browser -j browser-out 2>/dev/null || true
-    ip46tables -w -F browser-out 2>/dev/null || ip46tables -w -N browser-out
-    ip46tables -w -A browser-out -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-    iptables -w -A browser-out -d 127.0.0.1 -p tcp -m multiport --dports ${toString socksPort},${toString httpProxyPort} -j RETURN
-    ip46tables -w -A browser-out -j REJECT
-    ip46tables -w -I OUTPUT -m owner --uid-owner browser -j browser-out
-  '';
-  networking.firewall.extraStopCommands = ''
-    ip46tables -w -D OUTPUT -m owner --uid-owner browser -j browser-out 2>/dev/null || true
-  '';
+  networking.nftables.tables.browser-egress = {
+    family = "inet";
+    content = ''
+      chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid != ${toString config.users.users.browser.uid} accept
+        ct state established,related accept
+        ip daddr 127.0.0.1 tcp dport { ${toString socksPort}, ${toString httpProxyPort} } accept
+        reject
+      }
+    '';
+  };
 
   networking.firewall.interfaces.tailscale0.allowedTCPPortRanges = [ novncPorts ];
 

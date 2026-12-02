@@ -33,7 +33,7 @@ in
 
   networking.firewall.interfaces = {
     docker0.allowedTCPPorts = [ 5432 ];
-    "br-+".allowedTCPPorts = [ 5432 ];
+    "br-*".allowedTCPPorts = [ 5432 ];
   };
 
   backup.locations.postgres = {
