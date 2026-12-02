@@ -1,5 +1,6 @@
 {
   config,
+  secrets,
   ...
 }:
 
@@ -37,6 +38,9 @@ in
     enable = true;
     ports = [ { port = webPort; } ];
   };
+
+  age.secrets.pihole-env.file = secrets + "/pihole-env.age";
+  systemd.services.pihole-ftl.serviceConfig.EnvironmentFile = config.age.secrets.pihole-env.path;
 
   # Upstream's setup script re-POSTs every configured list, so it exits 1 once
   # one is already present, which is every run after the first.

@@ -28,11 +28,12 @@ let
     "claude-grafana-mcp-token.age"
     "htpasswd.age"
     "meowconnect-env.age"
+    "pihole-env.age"
   ];
 in
 builtins.listToAttrs (
   map (name: {
-    inherit name;
+    name = "secrets/${name}";
     value.publicKeys = publicKeys;
   }) files
 )
