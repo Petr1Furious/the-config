@@ -55,12 +55,17 @@
           hash = "sha256-tubXIDCJnO2mvdnPlZclwDhNGaeeYLSt7lnni3+pXDo=";
         };
         globalConfig = ''
+          admin unix//run/caddy/admin.sock
           grace_period 30s
         '';
         inherit virtualHosts;
       };
 
-      systemd.services.caddy.serviceConfig.EnvironmentFile = config.age.secrets.cloudflare-dns-token.path;
+      systemd.services.caddy.serviceConfig = {
+        EnvironmentFile = config.age.secrets.cloudflare-dns-token.path;
+        RuntimeDirectory = "caddy";
+        RuntimeDirectoryMode = "0700";
+      };
 
       networking.firewall.allowedTCPPorts = [
         80
