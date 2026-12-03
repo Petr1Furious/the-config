@@ -23,6 +23,7 @@
     btop
     fd
     htop
+    imagemagick
     jq
     mosh
     ncdu
