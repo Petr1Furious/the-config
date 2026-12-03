@@ -35,6 +35,7 @@
       "sfm"
       "skim"
       "t3-code"
+      "zed"
     ];
   };
 }

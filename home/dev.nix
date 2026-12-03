@@ -3,7 +3,9 @@
 {
   home.packages = with pkgs; [
     manix
+    nil
     nix-tree
+    nixd
     nixfmt
     nodejs_26
     tree-sitter
