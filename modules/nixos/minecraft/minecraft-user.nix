@@ -6,7 +6,7 @@
 }:
 
 let
-  docker = lib.getExe pkgs.docker;
+  docker = "${lib.getExe' pkgs.coreutils "timeout"} 120 ${lib.getExe pkgs.docker}";
   export_docker_host = "export DOCKER_HOST=unix:///run/user/${toString config.users.users.minecraft.uid}/docker.sock";
 
   make-minecraft-backups = container_names: {
@@ -42,29 +42,10 @@ let
       ];
     };
   };
-  fw = config.networking.firewall;
-  portList =
-    ports: ranges:
-    lib.concatStringsSep ", " (
-      map toString ports ++ map (r: "${toString r.from}-${toString r.to}") ranges
-    );
-  tcpAllowed = portList fw.allowedTCPPorts fw.allowedTCPPortRanges;
-  udpAllowed = portList fw.allowedUDPPorts fw.allowedUDPPortRanges;
-
   subUid = {
     startUid = 165536;
     count = 65536;
   };
-  nixbldUids = map (n: config.users.users."nixbld${toString n}".uid) (
-    lib.range 1 config.nix.nrBuildUsers
-  );
-  restrictedUids = lib.concatStringsSep ", " (
-    [
-      (toString config.users.users.minecraft.uid)
-      "${toString subUid.startUid}-${toString (subUid.startUid + subUid.count - 1)}"
-    ]
-    ++ map toString nixbldUids
-  );
 
   make-launcher-backups =
     launcher-names:
@@ -95,7 +76,7 @@ in
     ];
     shell = pkgs.zsh;
     uid = 1002;
-    # Pinned so minecraft-egress can match them
+    # Pinned so untrusted-egress can match them
     autoSubUidGidRange = false;
     subUidRanges = [ subUid ];
     subGidRanges = [
@@ -120,23 +101,10 @@ in
     DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK = "false";
   };
 
-  networking.nftables.tables.minecraft-egress = {
-    family = "inet";
-    content = ''
-      chain output {
-        type filter hook output priority filter; policy accept;
-        meta skuid != { ${restrictedUids} } accept
-        ct state established,related accept
-        ip daddr 100.64.0.0/10 reject
-        ip6 daddr fd7a:115c:a1e0::/48 reject
-        fib daddr type local tcp dport { ${tcpAllowed} } accept
-        fib daddr type local udp dport { ${udpAllowed} } accept
-        fib daddr type local reject
-        ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } reject
-        ip6 daddr { fc00::/7, fe80::/10 } reject
-      }
-    '';
-  };
+  untrustedEgress.uids = [
+    (toString config.users.users.minecraft.uid)
+    "${toString subUid.startUid}-${toString (subUid.startUid + subUid.count - 1)}"
+  ];
 
   backup.locations = {
     minigames =
