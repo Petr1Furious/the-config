@@ -18,7 +18,18 @@ in
       machineLearning.ocr.modelName = "ESLAV__PP-OCRv5_mobile";
       ffmpeg.preset = "medium";
     };
-    package = pkgs-unstable.immich;
+    package = pkgs-unstable.immich.overrideAttrs (old: {
+      passthru = old.passthru // {
+        # nixpkgs builds onnxruntime with OpenVINO, which immich-ml prefers over
+        # the CPU provider, but it fails to convert the OCR recognition model.
+        machine-learning = old.passthru.machine-learning.overridePythonAttrs (ml: {
+          postPatch = ml.postPatch + ''
+            sed -i '/"OpenVINOExecutionProvider",/d' immich_ml/models/constants.py
+          '';
+          disabledTests = (ml.disabledTests or [ ]) ++ [ "test_sets_openvino_provider_if_available" ];
+        });
+      };
+    });
   };
 
   caddy.proxies = [
