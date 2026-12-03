@@ -57,6 +57,8 @@
   networking.nftables.enable = true;
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
 
+  systemd.services.tailscaled.serviceConfig.RuntimeDirectoryMode = "0750";
+
   networking.firewall.allowedTCPPorts = [
     22
     80

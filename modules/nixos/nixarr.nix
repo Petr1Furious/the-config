@@ -22,6 +22,16 @@ in
 {
   imports = [ inputs.nixarr.nixosModules.default ];
 
+  networking.nftables.tables.vpn-netns-guard = {
+    family = "ip";
+    content = ''
+      chain forward {
+        type filter hook forward priority filter; policy accept;
+        ip daddr ${vpnNamespace.namespaceAddress} ip saddr != { 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } drop
+      }
+    '';
+  };
+
   services.flaresolverr.enable = true;
   # The nixpkgs module denies @setuid, which Chromium's sandbox needs.
   # FlareSolverr still starts, but every Cloudflare challenge times out.

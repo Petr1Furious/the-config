@@ -17,6 +17,13 @@ let
   exitNode = "100.67.147.81";
   tailscale = config.services.tailscale.package;
   tsSocket = "/run/tailscale-browser/tailscaled.sock";
+  subUid = {
+    startUid = 231072;
+    count = 65536;
+  };
+  restrictedUids = "${toString config.users.users.browser.uid}, ${toString subUid.startUid}-${
+    toString (subUid.startUid + subUid.count - 1)
+  }";
 
   images = import ./images.nix {
     inherit
@@ -108,7 +115,14 @@ in
     home = "/var/lib/browser";
     createHome = true;
     linger = true;
-    autoSubUidGidRange = true;
+    # Pinned so browser-egress can match them; same values the auto range gave.
+    subUidRanges = [ subUid ];
+    subGidRanges = [
+      {
+        startGid = subUid.startUid;
+        inherit (subUid) count;
+      }
+    ];
   };
   users.groups.browser = { };
   users.users.petrtsopa.extraGroups = [ "browser" ];
@@ -159,7 +173,7 @@ in
     content = ''
       chain output {
         type filter hook output priority filter; policy accept;
-        meta skuid != ${toString config.users.users.browser.uid} accept
+        meta skuid != { ${restrictedUids} } accept
         ct state established,related accept
         ip daddr 127.0.0.1 tcp dport { ${toString socksPort}, ${toString httpProxyPort} } accept
         reject
@@ -179,6 +193,7 @@ in
       DynamicUser = true;
       StateDirectory = "tailscale-browser";
       RuntimeDirectory = "tailscale-browser";
+      RuntimeDirectoryMode = "0700";
       LoadCredential = "authkey:${config.age.secrets.tailscale-browser-authkey.path}";
       ExecStart = "${tailscale}/bin/tailscaled --tun=userspace-networking --socks5-server=127.0.0.1:${toString socksPort} --outbound-http-proxy-listen=127.0.0.1:${toString httpProxyPort} --statedir=/var/lib/tailscale-browser --socket=${tsSocket} --port=0";
       ExecStartPost = pkgs.writeShellScript "tailscale-browser-up" ''
