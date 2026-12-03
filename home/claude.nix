@@ -184,6 +184,17 @@ in
           command = lib.getExe pkgs-unstable.playwright-mcp;
           args = lib.optional pkgs.stdenv.hostPlatform.isLinux "--headless";
         };
+      }
+      // lib.optionalAttrs (cfg.playwright.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+        chrome = {
+          command = lib.getExe pkgs-unstable.playwright-mcp;
+          args = [
+            "--extension"
+            "--browser"
+            "chrome"
+          ];
+          env.PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/Library/Application Support/Google/Chrome";
+        };
       };
 
       lspServers = {
