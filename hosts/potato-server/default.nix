@@ -31,7 +31,6 @@
     ../../modules/nixos/nextcloud.nix
     ../../modules/nixos/vaultwarden.nix
     ../../modules/nixos/gsim.nix
-    ../../modules/nixos/untrusted-egress.nix
     ../../modules/nixos/atuin.nix
     ../../modules/nixos/t3code
     ../../modules/nixos/caddy.nix
