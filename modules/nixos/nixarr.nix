@@ -2,6 +2,7 @@
   config,
   lib,
   inputs,
+  pkgs,
   pkgs-unstable,
   secrets,
   ...
@@ -32,7 +33,14 @@ in
     '';
   };
 
-  services.flaresolverr.enable = true;
+  services.flaresolverr = {
+    enable = true;
+    # Xvfb runs without auth, and its abstract socket ignores PrivateTmp, so any
+    # local user could otherwise drive FlareSolverr's Chromium.
+    package = pkgs.flaresolverr.override {
+      xvfb = pkgs.writeShellScriptBin "Xvfb" ''exec ${lib.getExe' pkgs.xvfb "Xvfb"} "$@" -nolisten local'';
+    };
+  };
   # The nixpkgs module denies @setuid, which Chromium's sandbox needs.
   # FlareSolverr still starts, but every Cloudflare challenge times out.
   systemd.services.flaresolverr.serviceConfig.SystemCallFilter = lib.mkAfter [ "@setuid" ];

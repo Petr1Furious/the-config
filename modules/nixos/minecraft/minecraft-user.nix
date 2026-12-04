@@ -6,39 +6,32 @@
 }:
 
 let
-  docker = "${lib.getExe' pkgs.coreutils "timeout"} 120 ${lib.getExe pkgs.docker}";
-  export_docker_host = "export DOCKER_HOST=unix:///run/user/${toString config.users.users.minecraft.uid}/docker.sock";
+  docker = lib.concatStringsSep " " [
+    "${lib.getExe' pkgs.coreutils "timeout"} -k 10 120"
+    "${lib.getExe' pkgs.util-linux "runuser"} -u minecraft --"
+    "${lib.getExe pkgs.docker} -H unix:///run/user/${toString config.users.users.minecraft.uid}/docker.sock"
+  ];
 
   make-minecraft-backups = container_names: {
     hooks = {
       prevalidate = [
-        (
-          ''
-            ${export_docker_host}
-          ''
-          + (lib.concatStringsSep "\n" (
-            map (name: ''
-              if ${docker} container inspect ${name} >/dev/null 2>&1; then
-                ${docker} exec ${name} rcon-cli save-all flush
-                ${docker} exec ${name} rcon-cli save-off
-              fi
-            '') container_names
-          ))
-        )
+        (lib.concatStringsSep "\n" (
+          map (name: ''
+            if ${docker} container inspect ${name} >/dev/null 2>&1; then
+              ${docker} exec ${name} rcon-cli save-all flush
+              ${docker} exec ${name} rcon-cli save-off
+            fi
+          '') container_names
+        ))
       ];
       after = [
-        (
-          ''
-            ${export_docker_host}
-          ''
-          + (lib.concatStringsSep "\n" (
-            map (name: ''
-              if ${docker} container inspect ${name} >/dev/null 2>&1; then
-                ${docker} exec ${name} rcon-cli save-on
-              fi
-            '') container_names
-          ))
-        )
+        (lib.concatStringsSep "\n" (
+          map (name: ''
+            if ${docker} container inspect ${name} >/dev/null 2>&1; then
+              ${docker} exec ${name} rcon-cli save-on
+            fi
+          '') container_names
+        ))
       ];
     };
   };
@@ -120,6 +113,30 @@ in
   }
   // make-launcher-backups [
     "potato-launcher"
+  ];
+
+  services.openssh.extraConfig = ''
+    Match User minecraft
+      AllowAgentForwarding no
+  '';
+
+  systemd.slices."user-${toString config.users.users.minecraft.uid}" = {
+    overrideStrategy = "asDropin";
+    sliceConfig = {
+      MemoryMax = "40G";
+      TasksMax = 8192;
+    };
+  };
+
+  untrustedEgress.servedTCPPorts = [
+    8001
+    8002
+    8100
+    8101
+    8517
+    3876
+    "25590-25591" # minecraft-dev
+    "25600-25629" # mctest
   ];
 
   caddy.proxies = [

@@ -123,10 +123,12 @@ let
       script = ''
         exec > >(tee ${logDir}/${target}.log) 2>&1
         runuser -u potato-build -- ${lib.getExe build} ${t.branch}
-        jar=$(find ${buildHome}/${t.branch}/build/libs -name 'potato-minigames-*.jar' | head -n 1)
+        jar=$(find ${buildHome}/${t.branch}/build/libs -type f -name 'potato-minigames-*.jar' | head -n 1)
         [ -n "$jar" ] || { echo "No jar was built"; exit 1; }
         staged=/run/potato-deploy/${target}/$(basename "$jar")
-        install -D -o minecraft -m 644 "$jar" "$staged"
+        install -d /run/potato-deploy/${target}
+        runuser -u potato-build -- cat -- "$jar" > "$staged"
+        chown minecraft "$staged"
         runuser -u minecraft -- env ${dockerEnv} ${lib.getExe install} \
           ${target} ${t.server} ${t.container} ${lib.boolToString t.restart} "$staged"
         rm -f "$staged"
