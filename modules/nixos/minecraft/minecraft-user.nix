@@ -1,60 +1,14 @@
 {
   config,
-  lib,
   pkgs,
   ...
 }:
 
 let
-  docker = lib.concatStringsSep " " [
-    "${lib.getExe' pkgs.coreutils "timeout"} -k 10 120"
-    "${lib.getExe' pkgs.util-linux "runuser"} -u minecraft --"
-    "${lib.getExe pkgs.docker} -H unix:///run/user/${toString config.users.users.minecraft.uid}/docker.sock"
-  ];
-
-  make-minecraft-backups = container_names: {
-    hooks = {
-      prevalidate = [
-        (lib.concatStringsSep "\n" (
-          map (name: ''
-            if ${docker} container inspect ${name} >/dev/null 2>&1; then
-              ${docker} exec ${name} rcon-cli save-all flush
-              ${docker} exec ${name} rcon-cli save-off
-            fi
-          '') container_names
-        ))
-      ];
-      after = [
-        (lib.concatStringsSep "\n" (
-          map (name: ''
-            if ${docker} container inspect ${name} >/dev/null 2>&1; then
-              ${docker} exec ${name} rcon-cli save-on
-            fi
-          '') container_names
-        ))
-      ];
-    };
-  };
   subUid = {
     startUid = 165536;
     count = 65536;
   };
-
-  make-launcher-backups =
-    launcher-names:
-    builtins.listToAttrs (
-      map (launcher-name: {
-        name = launcher-name;
-        value = {
-          from = [
-            "/home/minecraft/srv/${launcher-name}"
-          ];
-          options.backup.exclude = [
-            "/home/minecraft/srv/${launcher-name}/state/workdir"
-          ];
-        };
-      }) launcher-names
-    );
 in
 {
   users.users.minecraft = {
@@ -99,22 +53,6 @@ in
     "${toString subUid.startUid}-${toString (subUid.startUid + subUid.count - 1)}"
   ];
 
-  backup.locations = {
-    minigames =
-      make-minecraft-backups [
-        "minigames-main"
-        "minigames-bedwars"
-      ]
-      // {
-        from = [ "/home/minecraft/minigames" ];
-        options.backup.exclude = [ "/home/minecraft/minigames/dev" ];
-        cron = "0 8 * * *";
-      };
-  }
-  // make-launcher-backups [
-    "potato-launcher"
-  ];
-
   services.openssh.extraConfig = ''
     Match User minecraft
       AllowAgentForwarding no
@@ -127,46 +65,4 @@ in
       TasksMax = 8192;
     };
   };
-
-  untrustedEgress.servedTCPPorts = [
-    8001
-    8002
-    8100
-    8101
-    8517
-    3876
-    "25590-25591" # minecraft-dev
-    "25600-25629" # mctest
-  ];
-
-  caddy.proxies = [
-    {
-      host = "mmap.hseminecraft.ru";
-      target = "http://localhost:8101";
-    }
-    {
-      host = "metro.hseminecraft.ru";
-      target = "http://localhost:3876";
-    }
-    {
-      host = "map.hseminecraft.ru";
-      target = "http://localhost:8100";
-    }
-    {
-      host = "upload.hseminecraft.ru";
-      target = "http://localhost:8517";
-    }
-    {
-      host = "mc.petr1furious.me";
-      target = "http://127.0.0.1:8001";
-    }
-    {
-      host = "mc-dev.petr1furious.me";
-      target = "http://127.0.0.1:8002";
-    }
-    {
-      host = "hseminecraft.ru";
-      target = "http://127.0.0.1:8001";
-    }
-  ];
 }

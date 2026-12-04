@@ -1,8 +1,6 @@
 {
-  config,
   lib,
   pkgs,
-  secrets,
   ...
 }:
 
@@ -11,8 +9,7 @@ let
   minigames = "/home/minecraft/minigames";
   buildHome = "/var/lib/potato-build";
   logDir = "/var/lib/potato-deploy";
-  minecraftUid = toString config.users.users.minecraft.uid;
-  dockerEnv = "DOCKER_HOST=unix:///run/user/${minecraftUid}/docker.sock XDG_RUNTIME_DIR=/run/user/${minecraftUid}";
+  deployKey = "/run/potato-deploy/deploy-key";
 
   targets = {
     prod = {
@@ -36,14 +33,13 @@ let
       openssh
       coreutils
       findutils
-      passt
     ];
     text = ''
       branch=$1
       dir=${buildHome}/$branch
       export JAVA_HOME=${pkgs.temurin-bin-25}
       export GRADLE_USER_HOME=${buildHome}/.gradle
-      export GIT_SSH_COMMAND="ssh -i ${config.age.secrets.potato-deploy-key.path} -o IdentitiesOnly=yes \
+      export GIT_SSH_COMMAND="ssh -i ${deployKey} -o IdentitiesOnly=yes \
         -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${buildHome}/known_hosts"
       if [ ! -d "$dir/.git" ]; then
         git clone --branch "$branch" ${repo} "$dir"
@@ -53,9 +49,7 @@ let
       git checkout --force --detach "origin/$branch"
       git clean -fdx --exclude=.gradle
       echo "Building $branch at $(git log -1 --format='%h %s')"
-      # untrustedEgress rejects local ports, and Gradle reaches its build daemon over one, so the
-      # build gets its own network namespace; its outside traffic still leaves as potato-build.
-      pasta --config-net --quiet --no-map-gw -- ./gradlew build --no-daemon --console=plain
+      ./gradlew build --no-daemon --console=plain
     '';
   };
 
@@ -114,7 +108,10 @@ let
     target: t:
     lib.nameValuePair "potato-deploy-${target}" {
       description = "Build potato-minigames ${t.branch} and install it on ${t.server}";
-      serviceConfig.Type = "oneshot";
+      serviceConfig = {
+        Type = "oneshot";
+        ImportCredential = "potato-deploy-key";
+      };
       path = with pkgs; [
         util-linux
         coreutils
@@ -122,21 +119,21 @@ let
       ];
       script = ''
         exec > >(tee ${logDir}/${target}.log) 2>&1
+        install -d /run/potato-deploy/${target}
+        install -o potato-build -m 400 "$CREDENTIALS_DIRECTORY/potato-deploy-key" ${deployKey}
+        trap 'rm -f ${deployKey}' EXIT
         runuser -u potato-build -- ${lib.getExe build} ${t.branch}
         jar=$(find ${buildHome}/${t.branch}/build/libs -type f -name 'potato-minigames-*.jar' | head -n 1)
         [ -n "$jar" ] || { echo "No jar was built"; exit 1; }
         staged=/run/potato-deploy/${target}/$(basename "$jar")
-        install -d /run/potato-deploy/${target}
         runuser -u potato-build -- cat -- "$jar" > "$staged"
         chown minecraft "$staged"
-        runuser -u minecraft -- env ${dockerEnv} ${lib.getExe install} \
+        runuser -u minecraft -- ${lib.getExe install} \
           ${target} ${t.server} ${t.container} ${lib.boolToString t.restart} "$staged"
         rm -f "$staged"
       '';
     };
 
-  # Copies main to dev (worlds, plugins, configs), keeping dev's own plugin jar, whitelist and
-  # server.properties tweaks. Main only pauses saving while it is copied.
   devRefresh = pkgs.writeShellApplication {
     name = "potato-dev-refresh";
     runtimeInputs = with pkgs; [
@@ -150,7 +147,7 @@ let
     ];
     text = ''
       if [ "$(id -u)" = 0 ]; then
-        exec runuser -u minecraft -- env ${dockerEnv} "$0" "$@"
+        exec runuser -u minecraft -- "$0" "$@"
       fi
       excludes=(--exclude=/logs/ --exclude=/crash-reports/ --exclude=/cache/ --exclude='/plugins-backup-*/'
         --exclude='/*.bak*' --exclude='/plugins/potato-minigames-*.jar' --exclude='/plugins/tgbridge*'
@@ -199,21 +196,8 @@ let
   };
 in
 {
-  age.secrets.potato-deploy-key = {
-    file = secrets + "/potato-deploy-key.age";
-    owner = "potato-build";
-    mode = "0400";
-  };
-  age.secrets.potato-runner-token.file = secrets + "/potato-runner-token.age";
-
-  untrustedEgress.uids = [
-    (toString config.users.users.potato-build.uid)
-    (toString config.users.users.potato-runner.uid)
-  ];
-
   users.users.potato-build = {
     isSystemUser = true;
-    uid = 984;
     group = "potato-build";
     home = buildHome;
     createHome = true;
@@ -222,7 +206,6 @@ in
 
   users.users.potato-runner = {
     isSystemUser = true;
-    uid = 983;
     group = "potato-runner";
   };
   users.groups.potato-runner = { };
@@ -231,12 +214,14 @@ in
 
   environment.systemPackages = [ devRefresh ];
 
-  systemd.services = lib.mapAttrs' deployUnit targets;
+  systemd.services = lib.mapAttrs' deployUnit targets // {
+    github-runner-potato-minigames.serviceConfig.ImportCredential = "potato-runner-token";
+  };
 
   services.github-runners.potato-minigames = {
     enable = true;
     url = "https://github.com/Petr1Furious/potato-minigames";
-    tokenFile = config.age.secrets.potato-runner-token.path;
+    tokenFile = "/run/credentials/github-runner-potato-minigames.service/potato-runner-token";
     name = "potato-server";
     extraLabels = [ "potato-deploy" ];
     user = "potato-runner";

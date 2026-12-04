@@ -55,6 +55,7 @@ in
   imports = [
     (modulesPath + "/profiles/qemu-guest.nix")
     (modulesPath + "/virtualisation/disk-image.nix")
+    ./potato-deploy.nix
 
     (backup "minigames" {
       paths = [ "/home/minecraft/minigames" ];
@@ -143,6 +144,7 @@ in
     "flakes"
   ];
   environment.systemPackages = [
+    pkgs.ghostty.terminfo
     pkgs.git
     pkgs.restic
   ];

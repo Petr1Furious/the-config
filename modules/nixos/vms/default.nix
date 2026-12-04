@@ -20,9 +20,13 @@ let
   portList = with lib.types; listOf (either port str);
 
   inherit (import ./net.nix lib 0) gatewayPort;
+  mss = (import ./net.nix lib 0).mtu - 40;
   backupRemote = name: "b2:potato-backups631/vms/${name}";
   backupSecret = name: kind: config.age.secrets."vm-${name}-${kind}".path;
   backedUp = lib.filterAttrs (_: vm: vm.backup) cfg;
+  allCredentials =
+    name: vm:
+    vm.credentials // lib.optionalAttrs vm.backup { restic-password = "vm-${name}-restic-password"; };
 
   vmOptions = {
     options = with lib; {
@@ -59,6 +63,17 @@ let
         type = types.str;
         default = "root";
         description = "User `ssh <name>` logs in as; it must accept keys.vmAdmin.";
+      };
+      credentials = mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        example = {
+          runner-token = "some-runner-token";
+        };
+        description = ''
+          Credential name -> agenix secret, handed to
+          the VM as a systemd credential (/run/credentials/@system/<name>)
+        '';
       };
       backup = mkEnableOption ''
         the host side of the VM's own restic backups: an append-only gateway
@@ -108,7 +123,10 @@ let
             "-qmp unix:${qmp},server=on,wait=off"
             "-sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny"
           ]
-          ++ lib.optional vm.backup "-fw_cfg name=opt/io.systemd.credentials/restic-password,file=${backupSecret name "restic-password"}"
+          ++ lib.mapAttrsToList (
+            cred: secret:
+            "-fw_cfg name=opt/io.systemd.credentials/${cred},file=${config.age.secrets.${secret}.path}"
+          ) (allCredentials name vm)
         );
         ExecStop = powerdown;
         ExecStopPost = "+${ip} tuntap del ${tap name} mode tap";
@@ -131,11 +149,6 @@ let
     age.secrets = lib.mkMerge (
       lib.mapAttrsToList (name: _: {
         "vm-${name}-b2-env".file = secrets + "/vm-${name}-b2-env.age";
-        "vm-${name}-restic-password" = {
-          file = secrets + "/vm-${name}-restic-password.age";
-          owner = "vms";
-          mode = "0400";
-        };
       }) backedUp
     );
 
@@ -259,6 +272,29 @@ in
           group = "kvm";
         };
 
+        age.secrets = lib.mkMerge (
+          [
+            {
+              vm-ssh-key = {
+                file = secrets + "/vm-ssh-key.age";
+                owner = "petrtsopa";
+                mode = "0400";
+              };
+            }
+          ]
+          ++ lib.mapAttrsToList (
+            name: vm:
+            lib.mapAttrs' (
+              _: secret:
+              lib.nameValuePair secret {
+                file = secrets + "/${secret}.age";
+                owner = "vms";
+                mode = "0400";
+              }
+            ) (allCredentials name vm)
+          ) cfg
+        );
+
         systemd.services = lib.mapAttrs' (name: vm: lib.nameValuePair "vm-${name}" (vmService name vm)) cfg;
 
         systemd.tmpfiles.rules = lib.mapAttrsToList (name: _: "d ${stateDir name} 0750 vms kvm -") cfg;
@@ -283,6 +319,10 @@ in
 
             chain forward {
               type filter hook forward priority filter; policy accept;
+              # Containers in a VM sit on 1500-byte bridges behind its smaller
+              # link; cap TCP segments both ways so none get dropped there.
+              iifname "vm-*" tcp flags syn tcp option maxseg size > ${toString mss} tcp option maxseg size set ${toString mss}
+              oifname "vm-*" tcp flags syn tcp option maxseg size > ${toString mss} tcp option maxseg size set ${toString mss}
               oifname "vm-*" ct status dnat accept
               oifname "vm-*" ct state established,related accept
               oifname "vm-*" drop
@@ -331,12 +371,6 @@ in
               iifname "vm-*" oifname "vm-*" masquerade
             }
           '';
-        };
-
-        age.secrets.vm-ssh-key = {
-          file = secrets + "/vm-ssh-key.age";
-          owner = "petrtsopa";
-          mode = "0400";
         };
 
         programs.ssh.extraConfig = forEachVm (

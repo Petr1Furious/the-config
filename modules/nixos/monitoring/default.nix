@@ -7,6 +7,7 @@
 }:
 
 let
+  mcVm = (import ../vms/net.nix lib config.vms.mc.index).vmAddr;
   grafanaPort = 3000;
   prometheusPort = 9090;
   nodePort = 9100;
@@ -104,11 +105,11 @@ let
     }
     {
       service = "hseminecraft-site";
-      url = "http://127.0.0.1:8001/";
+      url = "http://${mcVm}:8001/";
     }
     {
       service = "hseminecraft-map";
-      url = "http://127.0.0.1:8100/";
+      url = "http://${mcVm}:8100/";
     }
   ];
 

@@ -5,7 +5,6 @@
 {
   imports = [
     ./minecraft-user.nix
-    ./potato-deploy.nix
     ./vm.nix
   ];
 
