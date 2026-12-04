@@ -18,6 +18,7 @@ let
   selectelPubKey = "T9YQizWRyzmPnG1343AxK8ad82MM0L6g5abrsSp2QXk="; # from relay-setup.sh phase 1
   wgSelf = "10.99.0.2";
   tunTable = 100;
+  relayMark = "0x100"; # clear of tailscale's 0xff0000 bits
   wgPort = 51820; # WireGuard endpoint port — must NOT be hairpinned (keeps the tunnel up)
   mgmtSshPort = 2222; # Selectel's own sshd — leave reachable directly
 in
@@ -69,6 +70,13 @@ in
         ip daddr ${relayHost} tcp dport != ${toString mgmtSshPort} dnat to ${wgSelf}
         ip daddr ${relayHost} udp dport != ${toString wgPort} dnat to ${wgSelf}
       }
+
+      # The same for traffic this host forwards, from containers and VMs.
+      chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname != "wg-relay" ip daddr ${relayHost} tcp dport != ${toString mgmtSshPort} dnat to ${wgSelf}
+        iifname != "wg-relay" ip daddr ${relayHost} udp dport != ${toString wgPort} dnat to ${wgSelf}
+      }
     '';
   };
 
@@ -76,4 +84,36 @@ in
   # route is via eth0, not wg-relay — strict reverse-path filtering would drop
   # them.
   networking.firewall.checkReversePath = "loose";
+
+  # Relayed connections that this host forwards on (e.g. into a VM) get replies
+  # whose source is the forward target, not ${wgSelf}, so the source rule above
+  # misses them. Mark the connection instead and route its replies by the mark.
+  networking.nftables.tables.relay-return = {
+    family = "ip";
+    content = ''
+      chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+        iifname "wg-relay" ct state new ct mark set ct mark | ${relayMark}
+        iifname != "wg-relay" ct mark & ${relayMark} == ${relayMark} meta mark set meta mark | ${relayMark}
+      }
+    '';
+  };
+  # Before both tunnel rules, local networks (VMs, docker, the VPN netns) keep
+  # their own routes: replies to hairpinned connections from them would
+  # otherwise match "from ${wgSelf}" and leave through the tunnel.
+  systemd.services.relay-return-rule = {
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = [
+        "${pkgs.iproute2}/bin/ip rule add table main suppress_prefixlength 0 priority 98"
+        "${pkgs.iproute2}/bin/ip rule add fwmark ${relayMark}/${relayMark} table ${toString tunTable} priority 99"
+      ];
+      ExecStop = [
+        "${pkgs.iproute2}/bin/ip rule del table main suppress_prefixlength 0 priority 98"
+        "${pkgs.iproute2}/bin/ip rule del fwmark ${relayMark}/${relayMark} table ${toString tunTable} priority 99"
+      ];
+    };
+  };
 }

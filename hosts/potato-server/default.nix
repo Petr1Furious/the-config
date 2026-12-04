@@ -24,6 +24,7 @@
     ../../modules/nixos/immich.nix
     ../../modules/nixos/proxy.nix
     ../../modules/nixos/minecraft
+    ../../modules/nixos/vms
     ../../modules/nixos/monitoring
     ../../modules/nixos/website
     ../../modules/nixos/nixarr.nix

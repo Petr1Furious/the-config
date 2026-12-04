@@ -29,6 +29,9 @@ let
     "htpasswd.age"
     "meowconnect-env.age"
     "pihole-env.age"
+    "vm-ssh-key.age"
+    "vm-mc-b2-env.age"
+    "vm-mc-restic-password.age"
     "potato-deploy-key.age"
     "potato-runner-token.age"
   ];

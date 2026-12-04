@@ -128,6 +128,27 @@
         ];
       };
 
+      nixosConfigurations.mc =
+        let
+          system = "x86_64-linux";
+          specialArgs = commonSpecialArgs // {
+            pkgs-unstable = mkPkgsUnstable system;
+          };
+        in
+        nixpkgs.lib.nixosSystem {
+          inherit system specialArgs;
+          modules = [
+            ./hosts/mc
+            home-manager.nixosModules.home-manager
+            {
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.extraSpecialArgs = specialArgs;
+              home-manager.users.minecraft = ./home/profiles/vm.nix;
+            }
+          ];
+        };
+
       darwinConfigurations."Petrs-MacBook-Pro" = mkDarwin {
         hostModule = ./hosts/potato-macbook;
         homeModule = ./home/profiles/personal-mac.nix;

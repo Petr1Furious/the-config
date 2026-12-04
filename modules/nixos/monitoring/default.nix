@@ -250,6 +250,15 @@ in
                   annotations:
                     summary: "{{ $labels.name }} failed on {{ $labels.instance }}"
                     description: "systemd unit {{ $labels.name }} has been in the failed state for more than 5 minutes."
+            - name: disk
+              rules:
+                - alert: RootDiskLow
+                  expr: node_filesystem_avail_bytes{mountpoint="/"} < 40e9
+                  for: 15m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "Only {{ $value | humanize1024 }}B free on / on {{ $labels.instance }}"
             - name: scrape-targets
               rules:
                 - alert: PrometheusTargetDown
