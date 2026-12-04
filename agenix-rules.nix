@@ -29,6 +29,8 @@ let
     "htpasswd.age"
     "meowconnect-env.age"
     "pihole-env.age"
+    "potato-deploy-key.age"
+    "potato-runner-token.age"
   ];
 in
 builtins.listToAttrs (

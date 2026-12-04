@@ -5,6 +5,7 @@
 {
   imports = [
     ./minecraft-user.nix
+    ./potato-deploy.nix
   ];
 
   networking.firewall = {

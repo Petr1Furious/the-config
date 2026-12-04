@@ -114,6 +114,7 @@ in
       ]
       // {
         from = [ "/home/minecraft/minigames" ];
+        options.backup.exclude = [ "/home/minecraft/minigames/dev" ];
         cron = "0 8 * * *";
       };
   }
