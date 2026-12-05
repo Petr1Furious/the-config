@@ -29,7 +29,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       keybind = [
         "ctrl+shift+p=text:mosh potato-server\\n"
         "ctrl+shift+alt+p=text:mosh --server='NO_TMUX=1 mosh-server' potato-server\\n"
-        "ctrl+shift+m=text:ssh mc\\n"
+        "ctrl+shift+m=text:mosh mc\\n"
         "ctrl+shift+h=text:mosh home-server\\n"
       ];
       shell-integration-features = "cursor,sudo,ssh-env,ssh-terminfo";

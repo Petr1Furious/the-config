@@ -358,6 +358,9 @@ in
                   ++ lib.optional (
                     vm.publicUDP != [ ]
                   ) "fib daddr type local udp dport { ${portSet vm.publicUDP} } dnat to ${to}"
+                  ++ [
+                    "fib daddr type local udp dport ${toString (net vm).mosh.from}-${toString (net vm).mosh.to} dnat to ${to}"
+                  ]
                   ++ lib.optional (
                     vm.tailnetTCP != [ ]
                   ) ''iifname "tailscale0" fib daddr type local tcp dport { ${portSet vm.tailnetTCP} } dnat to ${to}''

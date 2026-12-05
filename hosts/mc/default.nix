@@ -18,6 +18,24 @@ let
   ];
   ciKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJcuKCKFYDBgIpZSbJ1u1Q7hopj5dNtOTrWs+kKzIM4F potato-launcher-ci-key-2026-11";
 
+  # Only net.mosh's ports reach this VM, so default mosh-server to them
+  mosh = pkgs.symlinkJoin {
+    name = "mosh-vm";
+    paths = [ pkgs.mosh ];
+    postBuild = ''
+      rm $out/bin/mosh-server
+      cat > $out/bin/mosh-server <<'EOF'
+      #!${pkgs.runtimeShell}
+      if [ "$1" = new ] && ! printf '%s\n' "$@" | grep -q '^-p'; then
+        shift
+        set -- new -p ${toString net.mosh.from}:${toString net.mosh.to} "$@"
+      fi
+      exec ${pkgs.mosh}/bin/mosh-server "$@"
+      EOF
+      chmod +x $out/bin/mosh-server
+    '';
+  };
+
   rcon =
     containers: command:
     lib.concatMapStrings (c: ''
@@ -132,6 +150,8 @@ in
       ];
   };
   security.sudo.wheelNeedsPassword = false;
+  # The shared home profile installs plain mosh, and the user profile comes first in PATH.
+  home-manager.users.minecraft.home.packages = [ (lib.hiPrio mosh) ];
   programs.zsh = {
     enable = true;
     enableGlobalCompInit = false;
@@ -144,6 +164,7 @@ in
     "flakes"
   ];
   environment.systemPackages = [
+    mosh
     pkgs.ghostty.terminfo
     pkgs.git
     pkgs.restic

@@ -5,4 +5,8 @@ lib: index: rec {
   mtu = 1420; # wg-relay's, so relayed clients never need fragmentation
   gatewayPort = 8000;
   backupRepo = "rest:http://${hostAddr}:${toString gatewayPort}/";
+  mosh = rec {
+    from = 61000 + index * 50;
+    to = from + 49;
+  };
 }
