@@ -32,7 +32,7 @@
 
     programs.zsh.initContent = lib.mkIf config.shell.autoAttachTmux (
       lib.mkBefore ''
-        if [[ -o interactive && -n "$SSH_TTY" && -z "$TMUX" && -z "$NO_TMUX" ]]; then
+        if [[ -o interactive && -n "$SSH_TTY" && -z "$TMUX" && -z "$NO_TMUX" && -z "$ZED_TERM" ]]; then
           exec ${lib.getExe pkgs.tmux} new-session -A -s main
         fi
       ''
