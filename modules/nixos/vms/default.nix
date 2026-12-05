@@ -123,10 +123,12 @@ let
             "-qmp unix:${qmp},server=on,wait=off"
             "-sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny"
           ]
-          ++ lib.mapAttrsToList (
-            cred: secret:
-            "-fw_cfg name=opt/io.systemd.credentials/${cred},file=${config.age.secrets.${secret}.path}"
-          ) (allCredentials name vm)
+          ++ lib.mapAttrsToList (cred: _: "-fw_cfg name=opt/io.systemd.credentials/${cred},file=%d/${cred}") (
+            allCredentials name vm
+          )
+        );
+        LoadCredential = lib.mapAttrsToList (cred: secret: "${cred}:${config.age.secrets.${secret}.path}") (
+          allCredentials name vm
         );
         ExecStop = powerdown;
         ExecStopPost = "+${ip} tuntap del ${tap name} mode tap";
@@ -137,11 +139,35 @@ let
         IOWeight = 50;
         UMask = "0077";
         IPAddressDeny = "any";
+        RestrictAddressFamilies = [ "AF_UNIX" ];
+        DevicePolicy = "closed";
+        DeviceAllow = [
+          "/dev/kvm rw"
+          "/dev/net/tun rw"
+        ];
+        CapabilityBoundingSet = "";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectHome = true;
         ProtectSystem = "strict";
         ReadWritePaths = [ (stateDir name) ];
+        InaccessiblePaths = [
+          "-/run/postgresql"
+          "-/run/dbus"
+          "-/nix/var/nix/daemon-socket"
+        ];
+        ProtectProc = "invisible";
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
       };
     };
 
@@ -160,7 +186,9 @@ let
       lib.mapAttrsToList (
         name: vm:
         let
-          repoJob = {
+          # The repository's contents are written by the VM, so read them as
+          # nobody in particular, with bounds.
+          repoJob = timeout: {
             path = [
               pkgs.restic
               pkgs.rclone
@@ -169,16 +197,25 @@ let
             environment = {
               RCLONE_CONFIG = "/dev/null";
               RESTIC_REPOSITORY = "rclone:${backupRemote name}";
-              RESTIC_PASSWORD_FILE = backupSecret name "restic-password";
+              RESTIC_PASSWORD_FILE = "%d/restic-password";
               RESTIC_CACHE_DIR = "/var/cache/vm-backup-${name}";
             };
             serviceConfig = {
               Type = "oneshot";
+              DynamicUser = true;
               EnvironmentFile = backupSecret name "b2-env";
+              LoadCredential = "restic-password:${backupSecret name "restic-password"}";
               CacheDirectory = "vm-backup-${name}";
+              RuntimeDirectory = "vm-backup-${name}";
+              MemoryMax = "2G";
+              TimeoutStartSec = timeout;
             };
           };
           prom = "${config.monitoring.textfileDirectory}/vm-backup-${name}.prom";
+          publishMetrics = pkgs.writeShellScript "vm-backup-${name}-publish" ''
+            install -m 0644 /run/vm-backup-${name}/metrics.prom ${prom}.tmp
+            mv -f ${prom}.tmp ${prom}
+          '';
         in
         {
           "vm-backup-gateway-${name}" = {
@@ -193,27 +230,26 @@ let
               ProtectSystem = "strict";
               ProtectHome = true;
               PrivateTmp = true;
+              MemoryMax = "1G";
               Restart = "on-failure";
               RestartSec = 10;
             };
           };
-          "vm-backup-prune-${name}" = repoJob // {
+          "vm-backup-prune-${name}" = repoJob "6h" // {
             script = "restic forget --prune --keep-last 10 --keep-daily 7 --keep-weekly 4 --retry-lock 2h";
           };
-          "vm-backup-check-${name}" = repoJob // {
+          "vm-backup-check-${name}" = lib.recursiveUpdate (repoJob "15min") {
+            serviceConfig.ExecStartPost = "+${publishMetrics}";
             script = ''
               set -euo pipefail
               latest=$(restic snapshots --latest 1 --json --no-lock | jq -r 'map(.time) | max // empty' || true)
               last=0
               if [ -n "$latest" ]; then last=$(date -d "$latest" +%s); fi
               bytes=$(rclone size --json ${backupRemote name} | jq .bytes)
-              tmp=$(mktemp ${prom}.XXXXXX)
-              cat > "$tmp" <<EOF
+              cat > "$RUNTIME_DIRECTORY/metrics.prom" <<EOF
               vm_backup_last_snapshot_timestamp_seconds{vm="${name}"} $last
               vm_backup_repo_bytes{vm="${name}"} $bytes
               EOF
-              chmod 0644 "$tmp"
-              mv -f "$tmp" ${prom}
             '';
           };
         }
@@ -284,14 +320,9 @@ in
           ]
           ++ lib.mapAttrsToList (
             name: vm:
-            lib.mapAttrs' (
-              _: secret:
-              lib.nameValuePair secret {
-                file = secrets + "/${secret}.age";
-                owner = "vms";
-                mode = "0400";
-              }
-            ) (allCredentials name vm)
+            lib.mapAttrs' (_: secret: lib.nameValuePair secret { file = secrets + "/${secret}.age"; }) (
+              allCredentials name vm
+            )
           ) cfg
         );
 
@@ -327,6 +358,10 @@ in
               oifname "vm-*" ct state established,related accept
               oifname "vm-*" drop
               iifname "vm-*" ct state established,related accept
+              # Abuse from a VM leaves from this host's IP and could get it
+              # blocklisted or suspended: no mail, and no connection floods.
+              iifname "vm-*" tcp dport 25 reject
+              iifname "vm-*" ct state new limit rate over 100/second burst 300 packets drop
               iifname "vm-*" oifname "${uplink}" ip daddr != { ${private} } accept
               iifname "vm-*" drop
             }
@@ -334,6 +369,11 @@ in
             chain output {
               type filter hook output priority filter; policy accept;
               oifname "vm-*" meta nfproto ipv6 drop
+              # Backup gateways serve only their VM, not this host's own processes.
+              ${forEachVm (
+                name: vm:
+                lib.optionalString vm.backup "ip daddr ${(net vm).hostAddr} tcp dport ${toString gatewayPort} reject"
+              )}
             }
           '';
         };

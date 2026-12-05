@@ -106,10 +106,12 @@ let
     {
       service = "hseminecraft-site";
       url = "http://${mcVm}:8001/";
+      vm = true;
     }
     {
       service = "hseminecraft-map";
       url = "http://${mcVm}:8100/";
+      vm = true;
     }
   ];
 
@@ -157,6 +159,7 @@ in
                     method = "GET";
                   }
                   // lib.optionalAttrs (t ? host) { headers.Host = t.host; }
+                  // lib.optionalAttrs (t.vm or false) { follow_redirects = false; }
                   // lib.optionalAttrs (t ? failIfBodyMatches) {
                     fail_if_body_matches_regexp = t.failIfBodyMatches;
                   }
