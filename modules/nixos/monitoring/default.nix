@@ -108,11 +108,6 @@ let
       url = "http://${mcVm}:8001/";
       vm = true;
     }
-    {
-      service = "hseminecraft-map";
-      url = "http://${mcVm}:8100/";
-      vm = true;
-    }
   ];
 
   probeModule = t: "http_${t.service}";
