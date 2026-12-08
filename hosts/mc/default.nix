@@ -177,6 +177,7 @@ in
     script = ''
       cold=$(${pkgs.gawk}/bin/awk '/^Inactive\(file\):/ { print $2 }' /proc/meminfo)
       echo "''${cold}K" > /sys/fs/cgroup/memory.reclaim || true
+      echo 1 > /proc/sys/vm/compact_memory
     '';
   };
   systemd.timers.reclaim-cold-cache = {
