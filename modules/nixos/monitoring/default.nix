@@ -344,6 +344,19 @@ in
             url = "http://localhost:${toString prometheusPort}";
             uid = "prometheus";
           }
+          {
+            name = "Top Match";
+            type = "grafana-postgresql-datasource";
+            uid = "topmatch";
+            url = "127.0.0.1:5433";
+            user = "stats_reader";
+            jsonData = {
+              database = "topmatch";
+              sslmode = "disable";
+              postgresVersion = 1700;
+            };
+            secureJsonData.password = "$__file{${config.age.secrets.grafana-topmatch-db.path}}";
+          }
         ];
 
         dashboards.settings.providers = [
@@ -363,6 +376,12 @@ in
 
     environment.etc."grafana-dashboards/air-quality.json" = {
       source = ./grafana-dashboards/air-quality.json;
+      user = "grafana";
+      group = "grafana";
+    };
+
+    environment.etc."grafana-dashboards/top-match.json" = {
+      source = ./grafana-dashboards/top-match.json;
       user = "grafana";
       group = "grafana";
     };
@@ -388,6 +407,13 @@ in
         tailscaleOnly = true;
       }
     ];
+
+    age.secrets.grafana-topmatch-db = {
+      file = secrets + "/grafana-topmatch-db.age";
+      mode = "440";
+      owner = "grafana";
+      group = "grafana";
+    };
 
     age.secrets.grafana-secret-key = {
       file = secrets + "/grafana-secret-key.age";

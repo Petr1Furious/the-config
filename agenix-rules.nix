@@ -34,6 +34,7 @@ let
     "vm-mc-restic-password.age"
     "potato-deploy-key.age"
     "potato-runner-token.age"
+    "grafana-topmatch-db.age"
   ];
 in
 builtins.listToAttrs (
