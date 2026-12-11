@@ -26,6 +26,10 @@ in
       host = "top-match.ru";
       target = "http://127.0.0.1:8090";
     }
+    {
+      host = "db.top-match.ru";
+      target = "http://127.0.0.1:8093";
+    }
   ];
 
   services.caddy.virtualHosts."www.top-match.ru".extraConfig = ''
