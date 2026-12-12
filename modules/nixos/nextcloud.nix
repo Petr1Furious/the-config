@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  secrets,
   ...
 }:
 
@@ -29,8 +28,6 @@ in
     };
 
     config = {
-      adminuser = "root";
-      adminpassFile = config.age.secrets.nextcloud-admin-password.path;
       dbtype = "pgsql";
     };
 
@@ -72,13 +69,6 @@ in
     from = [
       nextCloudHome
     ];
-  };
-
-  age.secrets.nextcloud-admin-password = {
-    file = secrets + "/nextcloud-admin-password.age";
-    mode = "440";
-    owner = "nextcloud";
-    group = "nextcloud";
   };
 
   services.nginx.virtualHosts.${hostName}.extraConfig = ''

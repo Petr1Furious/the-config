@@ -33,9 +33,7 @@ in
 
   networking.firewall.allowedUDPPorts = [ 10000 ];
 
-  nixpkgs.config.permittedInsecurePackages = [
-    "jitsi-meet-1.0.8792"
-  ];
+  nixpkgs.config.allowInsecurePredicate = pkg: lib.getName pkg == "jitsi-meet";
 
   services.nginx.virtualHosts.${hostName} = {
     enableACME = false;
