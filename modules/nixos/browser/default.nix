@@ -171,9 +171,13 @@ in
   networking.nftables.tables.browser-egress = {
     family = "inet";
     content = ''
+      # Kernel sockets (WireGuard's) have no skuid, so a `skuid != …` test never matches them;
+      # filtering only the restricted uids keeps their packets out of the reject.
       chain output {
         type filter hook output priority filter; policy accept;
-        meta skuid != { ${restrictedUids} } accept
+        meta skuid { ${restrictedUids} } jump restricted
+      }
+      chain restricted {
         ct state established,related accept
         ip daddr 127.0.0.1 tcp dport { ${toString socksPort}, ${toString httpProxyPort} } accept
         reject
