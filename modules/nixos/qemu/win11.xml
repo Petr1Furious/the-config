@@ -172,5 +172,8 @@
     </hostdev>
     <watchdog model='itco' action='reset' />
     <memballoon model='none' />
+    <tpm model='tpm-crb'>
+      <backend type='emulator' version='2.0' />
+    </tpm>
   </devices>
 </domain>

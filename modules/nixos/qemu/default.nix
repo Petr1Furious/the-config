@@ -19,6 +19,7 @@
     enable = true;
     qemu = {
       vhostUserPackages = with pkgs; [ virtiofsd ];
+      swtpm.enable = true;
     };
     hooks.qemu."gpu-switch" = pkgs.runCommand "gpu-switch-hook" { } ''
       install -Dm755 ${./scripts/gpu-switch.sh} $out

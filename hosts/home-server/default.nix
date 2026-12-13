@@ -26,6 +26,8 @@
     "libvirtd"
   ];
 
+  virtualisation.docker.enable = true;
+
   boot = {
     kernel.sysctl = {
       "vm.compaction_proactiveness" = 0;
