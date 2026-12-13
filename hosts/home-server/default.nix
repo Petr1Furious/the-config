@@ -12,8 +12,11 @@
     ../../modules/nixos/claude-code.nix
     ../../modules/nixos/qemu
     ../../modules/nixos/openrgb
+    ../../modules/nixos/t3code
+    ../../modules/nixos/caddy.nix
   ];
 
+  t3code.host = "t3-home.petr1furious.me";
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 

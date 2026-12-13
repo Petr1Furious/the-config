@@ -68,6 +68,4 @@ in
       webPort
     ];
   };
-
-  services.tailscale.extraSetFlags = [ "--accept-dns=false" ];
 }

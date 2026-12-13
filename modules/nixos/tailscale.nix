@@ -15,6 +15,7 @@
       preauthorized = true;
     };
     extraUpFlags = [ "--advertise-tags=tag:server" ];
+    extraSetFlags = [ "--accept-dns=false" ];
     openFirewall = true;
   };
 }
