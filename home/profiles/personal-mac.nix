@@ -15,10 +15,7 @@
 
   home.packages = with pkgs; [
     autorestic
-    # TODO: remove once upstream fixes it
-    (mitmproxy.overridePythonAttrs (old: {
-      disabledTests = (old.disabledTests or [ ]) ++ [ "test_emudhra" ];
-    }))
+    mitmproxy
     mpv
     rclone
     restic
