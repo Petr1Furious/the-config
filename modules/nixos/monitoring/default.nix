@@ -18,6 +18,14 @@ let
 
   telegramChatId = 702629742;
 
+  homeServerTarget = port: {
+    targets = [ "100.66.209.97:${toString port}" ];
+    labels = {
+      instance = "home-server";
+      alert_when_down = "false";
+    };
+  };
+
   nginxUrl = "http://127.0.0.1:${toString config.setup.nginxPort}";
   vpnNamespaceAddress = config.vpnNamespaces.wg.namespaceAddress;
 
@@ -175,6 +183,7 @@ in
             {
               targets = [ "localhost:${toString nodePort}" ];
             }
+            (homeServerTarget nodePort)
           ];
         }
         {
@@ -201,6 +210,21 @@ in
               replacement = "localhost:${toString blackboxPort}";
             }
           ];
+        }
+        {
+          job_name = "nvidia-gpu";
+          scrape_interval = "30s";
+          static_configs = [ (homeServerTarget 9835) ];
+        }
+        {
+          job_name = "smartctl";
+          scrape_interval = "60s";
+          static_configs = [ (homeServerTarget 9633) ];
+        }
+        {
+          job_name = "rasdaemon";
+          scrape_interval = "60s";
+          static_configs = [ (homeServerTarget 10029) ];
         }
         {
           job_name = "bme688";
@@ -261,7 +285,7 @@ in
             - name: scrape-targets
               rules:
                 - alert: PrometheusTargetDown
-                  expr: up == 0
+                  expr: up{alert_when_down!="false"} == 0
                   for: 10m
                   labels:
                     severity: warning
@@ -278,6 +302,44 @@ in
                   annotations:
                     summary: "{{ $labels.service }} ({{ $labels.instance }}) is not responding over HTTP"
                     description: "blackbox_exporter has not gotten a successful HTTP response from {{ $labels.service }} for 5 minutes."
+            - name: disk-health
+              rules:
+                - alert: SmartHealthFailed
+                  expr: smartctl_device_smart_status == 0
+                  for: 5m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "SMART health check failed for {{ $labels.device }} on {{ $labels.instance }}"
+                - alert: NvmeCriticalWarning
+                  expr: smartctl_device_critical_warning > 0
+                  for: 5m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "{{ $labels.device }} on {{ $labels.instance }} reports an NVMe critical warning ({{ $value }})"
+                - alert: NvmeSpareLow
+                  expr: smartctl_device_available_spare <= smartctl_device_available_spare_threshold
+                  for: 5m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: "{{ $labels.device }} on {{ $labels.instance }} is out of spare blocks ({{ $value }}%)"
+                - alert: NvmeMediaErrors
+                  expr: increase(smartctl_device_media_errors[1d]) > 0
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "{{ $labels.device }} on {{ $labels.instance }} logged new media errors"
+            - name: hardware-errors
+              rules:
+                - alert: HardwareErrorsRecorded
+                  expr: '{__name__=~"rasdaemon_(mce_records|mc_events|aer_events)_total"} > 0'
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: "{{ $labels.instance }} has recorded hardware errors"
+                    description: "Inspect with `sudo ras-mc-ctl db --summary`, then clear by stopping rasdaemon and deleting /var/lib/rasdaemon/ras-mc_event.db."
             - name: bme688
               rules:
                 - alert: Bme688SamplesStale
@@ -388,6 +450,18 @@ in
 
     environment.etc."grafana-dashboards/services-overview.json" = {
       source = ./grafana-dashboards/services-overview.json;
+      user = "grafana";
+      group = "grafana";
+    };
+
+    environment.etc."grafana-dashboards/nvidia-gpu.json" = {
+      source = ./grafana-dashboards/nvidia-gpu.json;
+      user = "grafana";
+      group = "grafana";
+    };
+
+    environment.etc."grafana-dashboards/board-voltages.json" = {
+      source = ./grafana-dashboards/board-voltages.json;
       user = "grafana";
       group = "grafana";
     };

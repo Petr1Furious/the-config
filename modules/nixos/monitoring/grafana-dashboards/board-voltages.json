@@ -1,0 +1,58 @@
+{
+  "title": "Board Voltages",
+  "uid": "board-voltages",
+  "schemaVersion": 39,
+  "time": { "from": "now-24h", "to": "now" },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(node_hwmon_in_volts{chip=~\"platform_nct.*\"}, instance)", "refId": "instance" },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "CMOS battery",
+      "description": "in8 on the Nuvoton chip, which is VBAT in the usual NCT679x layout. A healthy CR2032 reads about 3.0-3.3 V; replace it below 2.8 V.",
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "node_hwmon_in_volts{instance=\"$instance\", chip=~\"platform_nct.*\", sensor=\"in8\"}" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 2.8 },
+              { "color": "green", "value": 2.9 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" }
+    },
+    {
+      "type": "timeseries",
+      "title": "All board voltage inputs",
+      "description": "Raw readings from the Nuvoton chip. The driver gives these inputs no names, and some are scaled down by the board, so compare each one against itself over time.",
+      "gridPos": { "h": 12, "w": 18, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "node_hwmon_in_volts{instance=\"$instance\", chip=~\"platform_nct.*\"}", "legendFormat": "{{sensor}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "volt", "decimals": 3 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "min", "max"] } }
+    }
+  ]
+}
