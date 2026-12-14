@@ -21,10 +21,12 @@
       vhostUserPackages = with pkgs; [ virtiofsd ];
       swtpm.enable = true;
     };
-    hooks.qemu."gpu-switch" = pkgs.runCommand "gpu-switch-hook" { } ''
-      install -Dm755 ${./scripts/gpu-switch.sh} $out
-    '';
+    hooks.qemu."gpu-switch" = "/etc/libvirt-hooks/gpu-switch";
   };
+
+  environment.etc."libvirt-hooks/gpu-switch".source = pkgs.runCommand "gpu-switch-hook" { } ''
+    install -Dm755 ${./scripts/gpu-switch.sh} $out
+  '';
   virtualisation.spiceUSBRedirection.enable = true;
 
   programs.virt-manager.enable = true;

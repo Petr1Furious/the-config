@@ -34,6 +34,7 @@ let
     "potato-deploy-key.age"
     "potato-runner-token.age"
     "grafana-topmatch-db.age"
+    "llm-api-key.age"
   ];
 in
 builtins.listToAttrs (

@@ -14,9 +14,11 @@
     ../../modules/nixos/openrgb
     ../../modules/nixos/t3code
     ../../modules/nixos/caddy.nix
+    ../../modules/nixos/llama-cpp.nix
   ];
 
   t3code.host = "t3-home.petr1furious.me";
+  llama-cpp.host = "llm.petr1furious.me";
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
@@ -47,6 +49,8 @@
       "nvidiafb"
     ];
   };
+
+  hardware.graphics.enable = true;
 
   hardware.nvidia = {
     modesetting.enable = false;

@@ -61,6 +61,7 @@ reattach_to_host() {
 case "$HOOK/$PHASE" in
   prepare/begin)
     log "prepare/begin: detaching GPU for VM"
+    "$SYSTEMCTL" stop llama-cpp.service || true
     stop_host_nvidia_users
     for _ in 1 2 3 4 5; do
       if unload_nvidia_modules 2>/dev/null; then
@@ -74,8 +75,11 @@ case "$HOOK/$PHASE" in
 
   release/end)
     log "release/end: reattaching GPU to host"
-    reattach_to_host
+    if [[ "$(readlink /sys/bus/pci/devices/0000:01:00.0/driver)" == */vfio-pci ]]; then
+      reattach_to_host
+    fi
     start_host_nvidia
+    "$SYSTEMCTL" start llama-cpp.service || true
     ;;
 
   *)
