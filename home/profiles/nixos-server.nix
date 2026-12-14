@@ -5,6 +5,7 @@
     ../default.nix
     ../claude.nix
     ../linux.nix
+    ../opencode.nix
   ];
 
   home.packages = with pkgs; [

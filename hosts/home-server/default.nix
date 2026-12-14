@@ -10,6 +10,7 @@
     ./mounts.nix
     ../../modules/nixos/base.nix
     ../../modules/nixos/claude-code.nix
+    ../../modules/nixos/opencode.nix
     ../../modules/nixos/qemu
     ../../modules/nixos/openrgb
     ../../modules/nixos/t3code
