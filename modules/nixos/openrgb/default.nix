@@ -12,13 +12,12 @@
 
   services.udev.packages = [ pkgs.openrgb ];
 
-  systemd.services.openrgb-profile = {
-    description = "Disable RAM LEDs";
-    after = [ "graphical-session.target" ];
+  systemd.services.rgb-off = {
+    description = "Disable RGB LEDs";
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${pkgs.openrgb}/bin/openrgb -p ${./black.orp}";
+      ExecStart = "${pkgs.openrgb}/bin/openrgb --noautoconnect --mode off";
       User = "root";
       RemainAfterExit = true;
     };
