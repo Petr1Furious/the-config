@@ -13,6 +13,7 @@
     ../../modules/nixos/opencode.nix
     ../../modules/nixos/qemu
     ../../modules/nixos/openrgb
+    ../../modules/nixos/hardware-monitoring.nix
     ../../modules/nixos/t3code
     ../../modules/nixos/caddy.nix
     ../../modules/nixos/llama-cpp.nix
@@ -41,6 +42,7 @@
     kernelModules = [
       "nvidia"
       "nvidia_uvm"
+      "nct6775"
     ];
     blacklistedKernelModules = [
       "nouveau"
