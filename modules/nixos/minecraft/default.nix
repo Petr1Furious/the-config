@@ -8,7 +8,10 @@ in
   vms.mc = {
     index = 1;
     memGB = 32;
-    publicTCP = [ "25565-25574" ];
+    publicTCP = [
+      "25565-25574"
+      "25580-25584"
+    ];
     publicUDP = [ "24454-24463" ];
     tailnetTCP = [ "25590-25629" ];
     sshPort = 2223;
