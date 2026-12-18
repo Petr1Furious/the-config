@@ -42,6 +42,7 @@ let
       --remote-debugging-port=9222 \
       --proxy-server=socks5://10.0.2.2:${toString socksPort} \
       --no-first-run \
+      --enable-unsafe-swiftshader \
       --window-position=0,0 \
       --window-size=${toString width},${toString height}
   '';
@@ -64,16 +65,14 @@ let
       pkgs.writeText "managed-mcp.json" (
         builtins.toJSON {
           mcpServers.playwright = {
-            # 0.0.83 (unstable) attaches over CDP in a fresh empty context instead
-            # of the profile's, so logins made in its window vanish with the session.
-            command = lib.getExe pkgs.playwright-mcp;
+            command = lib.getExe (pkgs.callPackage ./patchright-mcp.nix { });
             args = [
               "--cdp-endpoint"
               "http://127.0.0.1:9222"
               "--output-dir"
               "/work/output"
             ];
-            # playwright-mcp's browser_evaluate has no timeout, so a stalled
+            # browser_evaluate has no timeout, so a stalled
             # in-page fetch otherwise blocks for Claude Code's 30-minute default.
             timeout = 120000;
           };

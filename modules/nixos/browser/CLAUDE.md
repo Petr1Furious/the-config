@@ -37,6 +37,15 @@ logins outlive your session.
   to defeat the check, and don't silently give up on the task.
 - Requests through the exit node sometimes stall forever. Give every `fetch`
   inside `browser_evaluate` a `signal: AbortSignal.timeout(20000)`.
+- The MCP server is Patchright, which hides automation from sites. Because
+  of that, `browser_evaluate` sees the DOM but not the page's own JavaScript
+  globals. When you need those, use `browser_run_code_unsafe` with
+  `async (page) => page.evaluate(fn, arg, undefined, false)`; the last
+  argument selects the page's own context.
+- Enter text and click with `browser_type`, `browser_fill_form` and
+  `browser_click`: they type and move the mouse like a person, which sites
+  check for. Don't fill fields or click from `browser_run_code_unsafe` or
+  `browser_evaluate`.
 - Make one playwright call at a time. Wait for a navigation to return before
   evaluating on that page.
 
