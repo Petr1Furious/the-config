@@ -13,6 +13,7 @@
 let
   net = import ../../modules/nixos/vms/net.nix lib 1;
   keys = import ../../keys.nix;
+  exp = import ./experimental.nix;
   memberKeys = [
     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDVu8etcldhq3qqOfSOCv10RHaIm6gJe+STWnuT/L461c7ftpfTU3pQsl2N6Tl2oeVKQaDsAgxnGZfqmzbDcZ+gFKRUPZ8FvYT/6sk+RuqgowBEVmtUrr6MOC0ydoMz4aqG0XBkICHvpm652YmgGqp0QN9Rd4QU7yvjKGIwwf5mfYd06HUD8J3zuJqRZFVcA0bfEU/oOJh3MV6Eha412XI3Zx866aYgOntbl0Y2sRUZoSbUhezyVw1rJcJEIQdTcL5HjhCoMcvm/6PaMLdwfsxCqnTt9qTD4V/22nIBooypN1HNnmk2AIDZLzOw2A30rhdfC3bOGYmB7LG13zCe1Av7"
   ];
@@ -149,6 +150,22 @@ in
         keys.vmAdmin
       ];
   };
+
+  # home manager configuration is defined separately at homeConfigurations."experimental@mc"
+  users.users.${exp.user} = {
+    isNormalUser = true;
+    inherit (exp) uid home;
+    shell = pkgs.zsh;
+    linger = true;
+    # mctest copies its templates from the dev server
+    homeMode = "750";
+    packages = [ pkgs.home-manager ];
+    openssh.authorizedKeys.keys = keys.owner ++ memberKeys ++ [ keys.vmAdmin ] ++ exp.keys;
+  };
+  virtualisation.docker.rootless.enable = true;
+  systemd.user.services.docker.unitConfig.ConditionUser = lib.mkForce exp.user;
+  systemd.tmpfiles.rules = [ "d ${exp.dir} 0755 ${exp.user} users -" ];
+
   security.sudo.wheelNeedsPassword = false;
   # The shared home profile installs plain mosh, and the user profile comes first in PATH.
   home-manager.users.minecraft.home.packages = [ (lib.hiPrio mosh) ];

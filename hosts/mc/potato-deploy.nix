@@ -6,25 +6,14 @@
 
 let
   repo = "git@github.com:Petr1Furious/potato-minigames.git";
-  minigames = "/home/minecraft/minigames";
+  main = "/home/minecraft/minigames/main";
   buildHome = "/var/lib/potato-build";
   logDir = "/var/lib/potato-deploy";
   deployKey = "/run/potato-deploy/deploy-key";
+  exp = import ./experimental.nix;
 
-  targets = {
-    prod = {
-      branch = "master";
-      server = "main";
-      container = "minigames-main";
-      restart = false;
-    };
-    dev = {
-      branch = "dev";
-      server = "dev";
-      container = "minigames-dev";
-      restart = true;
-    };
-  };
+  userEnv = "DOCKER_HOST=${exp.dockerHost} XDG_RUNTIME_DIR=/run/user/${toString exp.uid}";
+  targets = exp.servers;
 
   build = pkgs.writeShellApplication {
     name = "potato-build";
@@ -59,12 +48,13 @@ let
       coreutils
       findutils
       gnugrep
+      gnused
       docker
     ];
     text = ''
-      target=$1 server=$2 container=$3 restart=$4 jar=$5
-      plugins=${minigames}/$server/plugins
-      kept=${minigames}/jars/$target
+      server=$1 jar=$2
+      plugins=${exp.dir}/$server/plugins
+      kept=${exp.dir}/jars/$server
       name=$(basename "$jar")
       stamp=$(date +%Y-%m-%d-%H%M%S)
       mkdir -p "$kept"
@@ -82,32 +72,31 @@ let
       [ "$(md5sum < "$jar")" = "$(md5sum < "$plugins/$name")" ] || { echo "jar copy does not match"; exit 1; }
       find "$kept" -name '*.jar' -printf '%T@ %p\n' | sort -n | head -n -10 | cut -d' ' -f2- | xargs -r rm --
       echo "Installed $name in $plugins; replaced jars are in $kept"
-      if [ "$restart" != true ]; then
-        echo "Staged; the server will load the plugin on the next restart"
-        exit 0
-      fi
       # The server starts a new latest.log; the old one still gets the shutdown lines.
-      log=${minigames}/$server/logs/latest.log
+      log=${exp.dir}/$server/logs/latest.log
       before=$(stat -c %i "$log" 2>/dev/null || echo 0)
-      docker restart "$container" >/dev/null
+      docker restart "minigames-$server" >/dev/null
       for _ in $(seq 1 90); do
         if [ "$(stat -c %i "$log" 2>/dev/null || echo 0)" != "$before" ] && grep -aq 'Done (' "$log"; then
           grep -a 'PotatoMinigames' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -iE 'enabl|error|exception' | tail -5
-          echo "$container restarted."
+          echo "minigames-$server restarted."
           exit 0
         fi
         sleep 2
       done
-      echo "$container did not finish starting within 3 minutes:"
+      echo "minigames-$server did not finish starting within 3 minutes:"
       tail -n 30 "$log"
       exit 1
     '';
   };
 
   deployUnit =
-    target: t:
+    target:
+    let
+      branch = target;
+    in
     lib.nameValuePair "potato-deploy-${target}" {
-      description = "Build potato-minigames ${t.branch} and install it on ${t.server}";
+      description = "Build potato-minigames ${branch} and install it on ${target}";
       serviceConfig = {
         Type = "oneshot";
         ImportCredential = "potato-deploy-key";
@@ -122,22 +111,23 @@ let
         install -d /run/potato-deploy/${target}
         install -o potato-build -m 400 "$CREDENTIALS_DIRECTORY/potato-deploy-key" ${deployKey}
         trap 'rm -f ${deployKey}' EXIT
-        runuser -u potato-build -- ${lib.getExe build} ${t.branch}
-        jar=$(find ${buildHome}/${t.branch}/build/libs -type f -name 'potato-minigames-*.jar' | head -n 1)
+        runuser -u potato-build -- ${lib.getExe build} ${branch}
+        jar=$(find ${buildHome}/${branch}/build/libs -type f -name 'potato-minigames-*.jar' | head -n 1)
         [ -n "$jar" ] || { echo "No jar was built"; exit 1; }
         staged=/run/potato-deploy/${target}/$(basename "$jar")
         runuser -u potato-build -- cat -- "$jar" > "$staged"
-        chown minecraft "$staged"
-        runuser -u minecraft -- ${lib.getExe install} \
-          ${target} ${t.server} ${t.container} ${lib.boolToString t.restart} "$staged"
+        chown ${exp.user} "$staged"
+        runuser -u ${exp.user} -- env ${userEnv} ${lib.getExe install} ${target} "$staged"
         rm -f "$staged"
       '';
     };
 
-  devRefresh = pkgs.writeShellApplication {
-    name = "potato-dev-refresh";
+  refresh = pkgs.writeShellApplication {
+    name = "potato-refresh";
     runtimeInputs = with pkgs; [
       coreutils
+      gawk
+      gnugrep
       gnused
       findutils
       jq
@@ -146,37 +136,64 @@ let
       util-linux
     ];
     text = ''
-      if [ "$(id -u)" = 0 ]; then
-        exec runuser -u minecraft -- "$0" "$@"
-      fi
+      usage="usage: potato-refresh ${lib.concatStringsSep "|" targets} [--ignore <path in the server dir>]..."
+      [ "$(id -u)" = 0 ] || { echo "run it with sudo"; exit 1; }
+      case "''${1:-}" in
+        ${lib.concatStringsSep " | " targets}) ;;
+        *) echo "$usage"; exit 2 ;;
+      esac
+      server=$1
+      shift
       excludes=(--exclude=/logs/ --exclude=/crash-reports/ --exclude=/cache/ --exclude='/plugins-backup-*/'
         --exclude='/*.bak*' --exclude='/plugins/potato-minigames-*.jar' --exclude='/plugins/tgbridge*'
         --exclude=/whitelist.json)
       while [ $# -gt 0 ]; do
         case "$1" in
           --ignore) excludes+=("--exclude=/''${2#/}"); shift 2 ;;
-          *) echo "usage: potato-dev-refresh [--ignore <path in the server dir>]..."; exit 2 ;;
+          *) echo "$usage"; exit 2 ;;
         esac
       done
-      main=${minigames}/main dev=${minigames}/dev
-      docker stop minigames-dev >/dev/null 2>&1 || true
+      dir=${exp.dir}/$server
+      cd ${exp.dir}
+      as_user() { runuser -u ${exp.user} -- env ${userEnv} "$@"; }
+      # Lines that differ per server; kept from the server's own copy over main's.
+      own=(server.properties '^motd='
+        plugins/PotatoMinigames/config.yml '^\s*public-url:'
+        plugins/voicechat/voicechat-server.properties '^port=')
+      kept=()
+      for ((i = 0; i < ''${#own[@]}; i += 2)); do
+        kept+=("$(grep -m1 -E "''${own[i + 1]}" "$dir/''${own[i]}" 2>/dev/null || true)")
+      done
+      as_user docker stop "minigames-$server" >/dev/null 2>&1 || true
       trap 'docker exec minigames-main rcon-cli save-on >/dev/null' EXIT
       docker exec minigames-main rcon-cli save-off >/dev/null
       docker exec minigames-main rcon-cli save-all flush >/dev/null
-      mkdir -p "$dev"
-      rsync -a --delete "''${excludes[@]}" "$main/" "$dev/"
+      mkdir -p "$dir"
+      rsync -a --delete --chown=${exp.user}:users "''${excludes[@]}" ${main}/ "$dir/"
       docker exec minigames-main rcon-cli save-on >/dev/null
       trap - EXIT
-      sed -i -e 's/^motd=.*/motd=Minigames DEV/' -e 's/^white-list=.*/white-list=true/' \
-        -e 's/^enforce-whitelist=.*/enforce-whitelist=true/' "$dev/server.properties"
-      if [ ! -e "$dev/whitelist.json" ]; then
-        jq '[.[] | {uuid, name}]' "$dev/ops.json" > "$dev/whitelist.json"
+      sed -i -e 's/^white-list=.*/white-list=true/' \
+        -e 's/^enforce-whitelist=.*/enforce-whitelist=true/' "$dir/server.properties"
+      for ((i = 0; i < ''${#own[@]}; i += 2)); do
+        file=$dir/''${own[i]} line=''${kept[i / 2]}
+        if [ -z "$line" ]; then
+          echo "$server had no line matching ''${own[i + 1]} in ''${own[i]}; it has main's, so set it."
+          continue
+        fi
+        PAT=''${own[i + 1]} LINE=$line awk \
+          '$0 ~ ENVIRON["PAT"] && !done { print ENVIRON["LINE"]; done = 1; next } { print }' \
+          "$file" > "$file.new"
+        mv "$file.new" "$file"
+      done
+      if [ ! -e "$dir/whitelist.json" ]; then
+        jq '[.[] | {uuid, name}]' "$dir/ops.json" > "$dir/whitelist.json"
       fi
-      if [ -z "$(find "$dev/plugins" -maxdepth 1 -name 'potato-minigames-*.jar')" ]; then
-        cp "$main"/plugins/potato-minigames-*.jar "$dev/plugins/"
+      if [ -z "$(find "$dir/plugins" -maxdepth 1 -name 'potato-minigames-*.jar')" ]; then
+        cp ${main}/plugins/potato-minigames-*.jar "$dir/plugins/"
       fi
-      docker compose -f ${minigames}/docker-compose.yml up -d dev
-      echo "Refreshed dev from main and started it."
+      chown -R ${exp.user}:users "$dir"
+      as_user docker compose -f ${exp.dir}/docker-compose.yml up -d "$server"
+      echo "Refreshed $server from main and started it."
     '';
   };
 
@@ -185,8 +202,8 @@ let
     runtimeInputs = [ pkgs.systemd ];
     text = ''
       case "''${1:-}" in
-        prod | dev) ;;
-        *) echo "usage: potato-deploy prod|dev"; exit 2 ;;
+        ${lib.concatStringsSep " | " targets}) ;;
+        *) echo "usage: potato-deploy ${lib.concatStringsSep "|" targets}"; exit 2 ;;
       esac
       status=0
       systemctl start --wait "potato-deploy-$1.service" || status=$?
@@ -212,9 +229,12 @@ in
 
   systemd.tmpfiles.rules = [ "d ${logDir} 0750 root potato-runner -" ];
 
-  environment.systemPackages = [ devRefresh ];
+  environment.systemPackages = [
+    refresh
+    client
+  ];
 
-  systemd.services = lib.mapAttrs' deployUnit targets // {
+  systemd.services = lib.listToAttrs (map deployUnit targets) // {
     github-runner-potato-minigames.serviceConfig.ImportCredential = "potato-runner-token";
   };
 
@@ -234,7 +254,9 @@ in
     polkit.addRule(function(action, subject) {
       if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "potato-runner"
           && action.lookup("verb") == "start"
-          && ["potato-deploy-prod.service", "potato-deploy-dev.service"].indexOf(action.lookup("unit")) >= 0) {
+          && ${
+            builtins.toJSON (map (t: "potato-deploy-${t}.service") targets)
+          }.indexOf(action.lookup("unit")) >= 0) {
         return polkit.Result.YES;
       }
     });

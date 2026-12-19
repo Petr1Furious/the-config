@@ -165,6 +165,14 @@
           pi-display = pkgs.callPackage ./pkgs/pi-display { };
         };
 
+      homeConfigurations."experimental@mc" = home-manager.lib.homeManagerConfiguration {
+        pkgs = mkPkgs nixpkgs "x86_64-linux";
+        extraSpecialArgs = commonSpecialArgs // {
+          pkgs-unstable = mkPkgsUnstable "x86_64-linux";
+        };
+        modules = [ ./hosts/mc/experimental-home.nix ];
+      };
+
       homeConfigurations."petrtsopa@pi" = home-manager.lib.homeManagerConfiguration {
         pkgs = mkPkgs nixpkgs "aarch64-linux";
         extraSpecialArgs = commonSpecialArgs // {
