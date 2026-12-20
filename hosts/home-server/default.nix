@@ -26,7 +26,7 @@
 
   networking.hostName = "home-server";
 
-  time.timeZone = lib.mkDefault "Europe/Moscow";
+  time.timeZone = lib.mkDefault "Europe/Copenhagen";
 
   users.users.petrtsopa.extraGroups = [
     "docker"

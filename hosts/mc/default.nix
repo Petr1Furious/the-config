@@ -94,6 +94,8 @@ in
   image.format = "raw";
   boot.loader.efi.canTouchEfiVariables = false;
 
+  time.timeZone = "Europe/Warsaw";
+
   networking.hostName = "mc";
   networking.useNetworkd = true;
   networking.useDHCP = false;
