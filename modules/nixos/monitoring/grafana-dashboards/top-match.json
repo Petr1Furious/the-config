@@ -31,6 +31,42 @@
         "includeAll": false,
         "multi": false,
         "sort": 0
+      },
+      {
+        "name": "city",
+        "label": "Город",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "topmatch"
+        },
+        "query": "SELECT city FROM stats.people WHERE city IS NOT NULL GROUP BY city ORDER BY count(*) DESC",
+        "definition": "stats.people.city",
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "'__all'",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 0
+      },
+      {
+        "name": "max_age",
+        "label": "Возраст до (включительно)",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Пусто — без ограничения"
       }
     ]
   },
@@ -72,7 +108,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT age::text AS \"Возраст\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM stats.people WHERE onboarded_at IS NOT NULL AND NOT deleted AND age IS NOT NULL GROUP BY age ORDER BY age"
+          "rawSql": "SELECT age::text AS \"Возраст\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND NOT deleted AND age IS NOT NULL GROUP BY age ORDER BY age"
         }
       ],
       "options": {
@@ -526,7 +562,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM stats.people WHERE onboarded_at IS NOT NULL AND NOT deleted"
+          "rawSql": "SELECT count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND NOT deleted"
         }
       ],
       "options": {
@@ -987,7 +1023,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT (height / 5 * 5)::text || '–' || (height / 5 * 5 + 4)::text AS \"Рост\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM stats.people WHERE onboarded_at IS NOT NULL AND NOT deleted AND height IS NOT NULL GROUP BY height / 5 ORDER BY height / 5"
+          "rawSql": "SELECT (height / 5 * 5)::text || '–' || (height / 5 * 5 + 4)::text AS \"Рост\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND NOT deleted AND height IS NOT NULL GROUP BY height / 5 ORDER BY height / 5"
         }
       ],
       "options": {
@@ -1441,7 +1477,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT city AS \"Город\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM stats.people WHERE onboarded_at IS NOT NULL AND NOT deleted AND city IS NOT NULL GROUP BY city ORDER BY count(*) DESC LIMIT 15"
+          "rawSql": "SELECT city AS \"Город\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND NOT deleted AND city IS NOT NULL GROUP BY city ORDER BY count(*) DESC LIMIT 15"
         }
       ],
       "options": {
@@ -1895,7 +1931,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT c.label AS \"Ответ\", count(*) FILTER (WHERE p.gender = 'male') AS \"М\", count(*) FILTER (WHERE p.gender = 'female') AS \"Ж\" FROM stats.choices c JOIN stats.people p ON p.id = c.user_id WHERE c.key = '$question' AND p.onboarded_at IS NOT NULL AND NOT p.deleted GROUP BY c.label, c.position ORDER BY c.position"
+          "rawSql": "SELECT c.label AS \"Ответ\", count(*) FILTER (WHERE p.gender = 'male') AS \"М\", count(*) FILTER (WHERE p.gender = 'female') AS \"Ж\" FROM stats.choices c JOIN (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) p ON p.id = c.user_id WHERE c.key = '$question' AND p.onboarded_at IS NOT NULL AND NOT p.deleted GROUP BY c.label, c.position ORDER BY c.position"
         }
       ],
       "options": {
@@ -2362,7 +2398,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', created_at) AS time, count(DISTINCT user_id) FILTER (WHERE kind = 'registration_started') AS \"Начали\", count(DISTINCT user_id) FILTER (WHERE kind = 'registration_completed') AS \"Закончили\", count(DISTINCT user_id) FILTER (WHERE kind = 'review_approved') AS \"Одобрены\" FROM stats.events WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at) AS time, count(DISTINCT user_id) FILTER (WHERE kind = 'registration_started') AS \"Начали\", count(DISTINCT user_id) FILTER (WHERE kind = 'registration_completed') AS \"Закончили\", count(DISTINCT user_id) FILTER (WHERE kind = 'review_approved') AS \"Одобрены\" FROM stats.events WHERE user_id IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -2822,7 +2858,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', created_at) AS time, source AS metric, count(*) AS value FROM stats.people WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at) AS time, source AS metric, count(*) AS value FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -3284,7 +3320,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE gender WHEN 'male' THEN 'М' WHEN 'female' THEN 'Ж' ELSE 'не указали' END AS metric, count(*) AS value FROM stats.people WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE gender WHEN 'male' THEN 'М' WHEN 'female' THEN 'Ж' ELSE 'не указали' END AS metric, count(*) AS value FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -3746,7 +3782,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT source AS \"Источник\", count(*) AS \"Пришли\", count(*) FILTER (WHERE status <> 'new' OR onboarded_at IS NOT NULL) AS \"Начали\", count(*) FILTER (WHERE onboarded_at IS NOT NULL) AS \"Закончили\", count(*) FILTER (WHERE moderation = 'approved') AS \"Одобрены\" FROM stats.people WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 2 DESC"
+          "rawSql": "SELECT source AS \"Источник\", count(*) AS \"Пришли\", count(*) FILTER (WHERE status <> 'new' OR onboarded_at IS NOT NULL) AS \"Начали\", count(*) FILTER (WHERE onboarded_at IS NOT NULL) AS \"Закончили\", count(*) FILTER (WHERE moderation = 'approved') AS \"Одобрены\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 2 DESC"
         }
       ],
       "options": {
@@ -4200,7 +4236,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  count(*) AS \"Пришли\",\n  count(*) FILTER (WHERE status <> 'new' OR onboarded_at IS NOT NULL) AS \"Начали анкету\",\n  count(*) FILTER (WHERE onboarded_at IS NOT NULL) AS \"Закончили\",\n  count(*) FILTER (WHERE moderation = 'approved') AS \"Одобрены\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.proposals x WHERE (x.a = p.id OR x.b = p.id) AND x.sent_at IS NOT NULL)) AS \"Получили предложение\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.proposals x WHERE (x.a = p.id OR x.b = p.id) AND x.outcome = 'matched')) AS \"Мэтч\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.dates d JOIN stats.proposals x ON x.id = d.id WHERE (x.a = p.id OR x.b = p.id) AND d.state = 'done')) AS \"Были на свидании\"\nFROM stats.people p"
+          "rawSql": "SELECT\n  count(*) AS \"Пришли\",\n  count(*) FILTER (WHERE status <> 'new' OR onboarded_at IS NOT NULL) AS \"Начали анкету\",\n  count(*) FILTER (WHERE onboarded_at IS NOT NULL) AS \"Закончили\",\n  count(*) FILTER (WHERE moderation = 'approved') AS \"Одобрены\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.proposals x WHERE (x.a = p.id OR x.b = p.id) AND x.sent_at IS NOT NULL)) AS \"Получили предложение\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.proposals x WHERE (x.a = p.id OR x.b = p.id) AND x.outcome = 'matched')) AS \"Мэтч\",\n  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM stats.dates d JOIN stats.proposals x ON x.id = d.id WHERE (x.a = p.id OR x.b = p.id) AND d.state = 'done')) AS \"Были на свидании\"\nFROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) p"
         }
       ],
       "options": {
@@ -4655,7 +4691,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT q.title AS \"Вопрос\", count(*) AS \"Людей\" FROM stats.people p JOIN stats.questions q ON q.key = p.current_question WHERE p.onboarded_at IS NULL AND NOT p.deleted AND p.status = 'form' GROUP BY q.title, q.position ORDER BY q.position"
+          "rawSql": "SELECT q.title AS \"Вопрос\", count(*) AS \"Людей\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) p JOIN stats.questions q ON q.key = p.current_question WHERE p.onboarded_at IS NULL AND NOT p.deleted AND p.status = 'form' GROUP BY q.title, q.position ORDER BY q.position"
         }
       ],
       "options": {
@@ -5109,7 +5145,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE moderation = 'approved') AS \"одобрены\", count(*) FILTER (WHERE moderation = 'rejected') AS \"отклонены\", count(*) FILTER (WHERE moderation = 'pending') AS \"ждут проверки\", count(*) FILTER (WHERE moderation = 'none') AS \"без проверки\" FROM stats.people WHERE onboarded_at IS NOT NULL AND NOT deleted"
+          "rawSql": "SELECT count(*) FILTER (WHERE moderation = 'approved') AS \"одобрены\", count(*) FILTER (WHERE moderation = 'rejected') AS \"отклонены\", count(*) FILTER (WHERE moderation = 'pending') AS \"ждут проверки\", count(*) FILTER (WHERE moderation = 'none') AS \"без проверки\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND NOT deleted"
         }
       ],
       "options": {
@@ -5570,7 +5606,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE NOT deleted AND blocked_at IS NULL AND NOT paused) AS \"активны\", count(*) FILTER (WHERE paused AND NOT deleted AND blocked_at IS NULL) AS \"на паузе\", count(*) FILTER (WHERE blocked_at IS NOT NULL AND NOT deleted) AS \"заблокировали бота\", count(*) FILTER (WHERE deleted) AS \"удалили\" FROM stats.people WHERE onboarded_at IS NOT NULL"
+          "rawSql": "SELECT count(*) FILTER (WHERE NOT deleted AND blocked_at IS NULL AND NOT paused) AS \"активны\", count(*) FILTER (WHERE paused AND NOT deleted AND blocked_at IS NULL) AS \"на паузе\", count(*) FILTER (WHERE blocked_at IS NOT NULL AND NOT deleted) AS \"заблокировали бота\", count(*) FILTER (WHERE deleted) AS \"удалили\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL"
         }
       ],
       "options": {
@@ -6044,7 +6080,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE outcome WHEN 'matched' THEN 'мэтч' WHEN 'no_match' THEN 'не сложилось' WHEN 'expired' THEN 'время вышло' WHEN 'rejected' THEN 'не предложено' WHEN 'unsent' THEN 'не дошло' WHEN 'cancelled' THEN 'отменено' ELSE 'открыто' END AS metric, count(*) AS value FROM stats.proposals WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE outcome WHEN 'matched' THEN 'мэтч' WHEN 'no_match' THEN 'не сложилось' WHEN 'expired' THEN 'время вышло' WHEN 'rejected' THEN 'не предложено' WHEN 'unsent' THEN 'не дошло' WHEN 'cancelled' THEN 'отменено' ELSE 'открыто' END AS metric, count(*) AS value FROM stats.proposals WHERE a IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND b IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -6506,7 +6542,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE ans) AS \"Да\", count(*) FILTER (WHERE NOT ans) AS \"Нет\", round(100.0 * count(*) FILTER (WHERE ans) / nullif(count(*), 0)) AS \"Да, %\" FROM (SELECT a_answer AS ans, created_at FROM stats.proposals UNION ALL SELECT b_answer, created_at FROM stats.proposals) x WHERE ans IS NOT NULL AND $__timeFilter(created_at)"
+          "rawSql": "SELECT count(*) FILTER (WHERE ans) AS \"Да\", count(*) FILTER (WHERE NOT ans) AS \"Нет\", round(100.0 * count(*) FILTER (WHERE ans) / nullif(count(*), 0)) AS \"Да, %\" FROM (SELECT a AS uid, a_answer AS ans, created_at FROM stats.proposals UNION ALL SELECT b, b_answer, created_at FROM stats.proposals) x WHERE x.uid IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND ans IS NOT NULL AND $__timeFilter(created_at)"
         }
       ],
       "options": {
@@ -6956,7 +6992,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE state WHEN 'waiting' THEN 'ждём время' WHEN 'ready' THEN 'можно назначить' WHEN 'set' THEN 'назначено' WHEN 'done' THEN 'прошло' WHEN 'cancelled' THEN 'отменено' ELSE state END AS metric, count(*) AS value FROM stats.dates WHERE $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at) AS time, CASE state WHEN 'waiting' THEN 'ждём время' WHEN 'ready' THEN 'можно назначить' WHEN 'set' THEN 'назначено' WHEN 'done' THEN 'прошло' WHEN 'cancelled' THEN 'отменено' ELSE state END AS metric, count(*) AS value FROM stats.dates WHERE id IN (SELECT x.id FROM stats.proposals x WHERE x.a IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND x.b IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)))) AND $__timeFilter(created_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -7418,7 +7454,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', paid_at) AS time, CASE WHEN refund = 'refund' THEN 'возвращено' ELSE 'оплачено' END AS metric, sum(amount) AS value FROM stats.payments WHERE status = 'paid' AND $__timeFilter(paid_at) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', paid_at) AS time, CASE WHEN refund = 'refund' THEN 'возвращено' ELSE 'оплачено' END AS metric, sum(amount) AS value FROM stats.payments WHERE user_id IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND status = 'paid' AND $__timeFilter(paid_at) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -7898,7 +7934,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT to_char(date_trunc('week', p.sent_at), 'DD.MM') AS \"Неделя\", count(*) AS \"Отправлено\", count(*) FILTER (WHERE p.outcome = 'matched') AS \"Мэтч\", count(d.id) FILTER (WHERE d.at IS NOT NULL AND d.state <> 'cancelled') AS \"Свидание назначено\", count(d.id) FILTER (WHERE d.state = 'done') AS \"Прошло\", count(d.id) FILTER (WHERE EXISTS (SELECT 1 FROM stats.payments pay WHERE pay.date_id = d.id AND pay.status = 'paid')) AS \"Оплачено\" FROM stats.proposals p LEFT JOIN stats.dates d ON d.id = p.id WHERE p.sent_at IS NOT NULL AND $__timeFilter(p.sent_at) GROUP BY date_trunc('week', p.sent_at) ORDER BY date_trunc('week', p.sent_at)"
+          "rawSql": "SELECT to_char(date_trunc('week', p.sent_at), 'DD.MM') AS \"Неделя\", count(*) AS \"Отправлено\", count(*) FILTER (WHERE p.outcome = 'matched') AS \"Мэтч\", count(d.id) FILTER (WHERE d.at IS NOT NULL AND d.state <> 'cancelled') AS \"Свидание назначено\", count(d.id) FILTER (WHERE d.state = 'done') AS \"Прошло\", count(d.id) FILTER (WHERE EXISTS (SELECT 1 FROM stats.payments pay WHERE pay.date_id = d.id AND pay.status = 'paid')) AS \"Оплачено\" FROM stats.proposals p LEFT JOIN stats.dates d ON d.id = p.id WHERE p.a IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND p.b IN (SELECT id FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int))) AND p.sent_at IS NOT NULL AND $__timeFilter(p.sent_at) GROUP BY date_trunc('week', p.sent_at) ORDER BY date_trunc('week', p.sent_at)"
         }
       ],
       "options": {
@@ -7947,7 +7983,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT round(100.0 * count(*) FILTER (WHERE x.ans AND pe.gender = 'male') / nullif(count(*) FILTER (WHERE pe.gender = 'male'), 0)) AS \"М\", round(100.0 * count(*) FILTER (WHERE x.ans AND pe.gender = 'female') / nullif(count(*) FILTER (WHERE pe.gender = 'female'), 0)) AS \"Ж\" FROM (SELECT a AS uid, a_answer AS ans, sent_at FROM stats.proposals UNION ALL SELECT b, b_answer, sent_at FROM stats.proposals) x JOIN stats.people pe ON pe.id = x.uid WHERE x.ans IS NOT NULL AND $__timeFilter(x.sent_at)"
+          "rawSql": "SELECT round(100.0 * count(*) FILTER (WHERE x.ans AND pe.gender = 'male') / nullif(count(*) FILTER (WHERE pe.gender = 'male'), 0)) AS \"М\", round(100.0 * count(*) FILTER (WHERE x.ans AND pe.gender = 'female') / nullif(count(*) FILTER (WHERE pe.gender = 'female'), 0)) AS \"Ж\" FROM (SELECT a AS uid, a_answer AS ans, sent_at FROM stats.proposals UNION ALL SELECT b, b_answer, sent_at FROM stats.proposals) x JOIN (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) pe ON pe.id = x.uid WHERE x.ans IS NOT NULL AND $__timeFilter(x.sent_at)"
         }
       ],
       "options": {
@@ -8031,7 +8067,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT city AS \"Город\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM stats.people WHERE onboarded_at IS NOT NULL AND moderation = 'approved' AND NOT deleted AND NOT paused AND blocked_at IS NULL AND city IS NOT NULL GROUP BY city ORDER BY count(*) DESC LIMIT 15"
+          "rawSql": "SELECT city AS \"Город\", count(*) FILTER (WHERE gender = 'male') AS \"М\", count(*) FILTER (WHERE gender = 'female') AS \"Ж\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL AND moderation = 'approved' AND NOT deleted AND NOT paused AND blocked_at IS NULL AND city IS NOT NULL GROUP BY city ORDER BY count(*) DESC LIMIT 15"
         }
       ],
       "options": {
