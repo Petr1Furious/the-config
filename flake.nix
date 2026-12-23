@@ -28,6 +28,10 @@
       url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
+    claude-code-nix = {
+      url = "github:sadjow/claude-code-nix";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
   };
 
   outputs =
@@ -48,7 +52,8 @@
           config.allowUnfree = true;
         };
 
-      mkPkgsUnstable = mkPkgs nixpkgs-unstable;
+      mkPkgsUnstable =
+        system: (mkPkgs nixpkgs-unstable system).extend inputs.claude-code-nix.overlays.default;
 
       commonSpecialArgs = {
         inherit inputs;
