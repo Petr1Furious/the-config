@@ -5606,7 +5606,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE NOT deleted AND blocked_at IS NULL AND NOT paused) AS \"активны\", count(*) FILTER (WHERE paused AND NOT deleted AND blocked_at IS NULL) AS \"на паузе\", count(*) FILTER (WHERE blocked_at IS NOT NULL AND NOT deleted) AS \"заблокировали бота\", count(*) FILTER (WHERE deleted) AS \"удалили\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL"
+          "rawSql": "SELECT count(*) FILTER (WHERE NOT deleted AND blocked_at IS NULL AND NOT paused) AS \"активны\", count(*) FILTER (WHERE paused AND NOT auto_paused AND NOT deleted AND blocked_at IS NULL) AS \"на паузе\", count(*) FILTER (WHERE auto_paused AND NOT deleted AND blocked_at IS NULL) AS \"паузу поставил бот\", count(*) FILTER (WHERE blocked_at IS NOT NULL AND NOT deleted) AS \"заблокировали бота\", count(*) FILTER (WHERE deleted) AS \"удалили\" FROM (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) WHERE onboarded_at IS NOT NULL"
         }
       ],
       "options": {
@@ -5976,6 +5976,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#fab005"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "паузу поставил бот"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#868e96"
                 }
               }
             ]
