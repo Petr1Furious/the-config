@@ -101,6 +101,16 @@ in
         }
       '';
     };
+    tables.docker-bridges = {
+      family = "inet";
+      content = ''
+        chain output {
+          type filter hook output priority filter; policy accept;
+          ct state established,related accept
+          oifname { "br-*", "docker0" } meta skuid != { 0, 1000 } reject
+        }
+      '';
+    };
   };
   systemd.network.networks."10-uplink" = {
     matchConfig.MACAddress = net.mac;

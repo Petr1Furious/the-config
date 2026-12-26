@@ -122,16 +122,82 @@ let
       '';
     };
 
-  refresh = pkgs.writeShellApplication {
-    name = "potato-refresh";
+  notCopied = [
+    "logs"
+    "crash-reports"
+    "cache"
+    "plugins-backup-*"
+    "*.bak*"
+    "whitelist.json"
+    ".rcon-cli.*"
+    "plugins/tgbridge*"
+    "plugins/FancyHelper"
+  ];
+
+  receive = pkgs.writeShellApplication {
+    name = "potato-refresh-receive";
     runtimeInputs = with pkgs; [
       coreutils
       gawk
       gnugrep
       gnused
+      gnutar
       findutils
       jq
       rsync
+      docker
+    ];
+    text = ''
+      server=$1
+      shift
+      excludes=(${
+        lib.escapeShellArgs (map (p: "--exclude=/${p}") notCopied)
+      } '--exclude=/plugins/potato-minigames-*.jar')
+      for path in "$@"; do excludes+=("--exclude=/''${path#/}"); done
+      cd ${exp.dir}
+      new=$(mktemp -d ".$server-refresh.XXXXXX")
+      trap 'rm -rf "$new"' EXIT
+      tar -xp -C "$new"
+
+      # Lines that differ per server; kept from the server's own copy over main's.
+      own=(server.properties '^motd='
+        plugins/PotatoMinigames/config.yml '^\s*public-url:'
+        plugins/voicechat/voicechat-server.properties '^port=')
+      for ((i = 0; i < ''${#own[@]}; i += 2)); do
+        file=''${own[i]} pattern=''${own[i + 1]}
+        line=$(grep -m1 -E "$pattern" "$server/$file" 2>/dev/null || true)
+        if [ -z "$line" ]; then
+          echo "$server had no line matching $pattern in $file; it has main's, so set it."
+          continue
+        fi
+        PAT=$pattern LINE=$line awk \
+          '$0 ~ ENVIRON["PAT"] && !done { print ENVIRON["LINE"]; done = 1; next } { print }' \
+          "$new/$file" > "$new/$file.new"
+        mv "$new/$file.new" "$new/$file"
+      done
+      sed -i -e 's/^white-list=.*/white-list=true/' \
+        -e 's/^enforce-whitelist=.*/enforce-whitelist=true/' "$new/server.properties"
+
+      docker stop "minigames-$server" >/dev/null 2>&1 || true
+      mkdir -p "$server"
+      rsync -a --delete "''${excludes[@]}" "$new/" "$server/"
+      if [ ! -e "$server/whitelist.json" ]; then
+        jq '[.[] | {uuid, name}]' "$server/ops.json" > "$server/whitelist.json"
+      fi
+      if [ -z "$(find "$server/plugins" -maxdepth 1 -name 'potato-minigames-*.jar')" ]; then
+        cp "$new"/plugins/potato-minigames-*.jar "$server/plugins/"
+      fi
+      docker compose up -d "$server"
+      echo "Refreshed $server from main and started it."
+    '';
+  };
+
+  refresh = pkgs.writeShellApplication {
+    name = "potato-refresh";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnused
+      gnutar
       docker
       util-linux
     ];
@@ -144,56 +210,25 @@ let
       esac
       server=$1
       shift
-      excludes=(--exclude=/logs/ --exclude=/crash-reports/ --exclude=/cache/ --exclude='/plugins-backup-*/'
-        --exclude='/*.bak*' --exclude='/plugins/potato-minigames-*.jar' --exclude='/plugins/tgbridge*'
-        --exclude=/whitelist.json)
+      ignored=()
       while [ $# -gt 0 ]; do
         case "$1" in
-          --ignore) excludes+=("--exclude=/''${2#/}"); shift 2 ;;
+          --ignore) ignored+=("$2"); shift 2 ;;
           *) echo "$usage"; exit 2 ;;
         esac
       done
-      dir=${exp.dir}/$server
-      cd ${exp.dir}
-      as_user() { runuser -u ${exp.user} -- env ${userEnv} "$@"; }
-      # Lines that differ per server; kept from the server's own copy over main's.
-      own=(server.properties '^motd='
-        plugins/PotatoMinigames/config.yml '^\s*public-url:'
-        plugins/voicechat/voicechat-server.properties '^port=')
-      kept=()
-      for ((i = 0; i < ''${#own[@]}; i += 2)); do
-        kept+=("$(grep -m1 -E "''${own[i + 1]}" "$dir/''${own[i]}" 2>/dev/null || true)")
-      done
-      as_user docker stop "minigames-$server" >/dev/null 2>&1 || true
-      trap 'docker exec minigames-main rcon-cli save-on >/dev/null' EXIT
+      cd /
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"; docker exec minigames-main rcon-cli save-on >/dev/null' EXIT
+      sed -E '/^(rcon\.password|management-server-secret)=/d' ${main}/server.properties > "$tmp/server.properties"
       docker exec minigames-main rcon-cli save-off >/dev/null
       docker exec minigames-main rcon-cli save-all flush >/dev/null
-      mkdir -p "$dir"
-      rsync -a --delete --chown=${exp.user}:users "''${excludes[@]}" ${main}/ "$dir/"
-      docker exec minigames-main rcon-cli save-on >/dev/null
-      trap - EXIT
-      sed -i -e 's/^white-list=.*/white-list=true/' \
-        -e 's/^enforce-whitelist=.*/enforce-whitelist=true/' "$dir/server.properties"
-      for ((i = 0; i < ''${#own[@]}; i += 2)); do
-        file=$dir/''${own[i]} line=''${kept[i / 2]}
-        if [ -z "$line" ]; then
-          echo "$server had no line matching ''${own[i + 1]} in ''${own[i]}; it has main's, so set it."
-          continue
-        fi
-        PAT=''${own[i + 1]} LINE=$line awk \
-          '$0 ~ ENVIRON["PAT"] && !done { print ENVIRON["LINE"]; done = 1; next } { print }' \
-          "$file" > "$file.new"
-        mv "$file.new" "$file"
-      done
-      if [ ! -e "$dir/whitelist.json" ]; then
-        jq '[.[] | {uuid, name}]' "$dir/ops.json" > "$dir/whitelist.json"
-      fi
-      if [ -z "$(find "$dir/plugins" -maxdepth 1 -name 'potato-minigames-*.jar')" ]; then
-        cp ${main}/plugins/potato-minigames-*.jar "$dir/plugins/"
-      fi
-      chown -R ${exp.user}:users "$dir"
-      as_user docker compose -f ${exp.dir}/docker-compose.yml up -d "$server"
-      echo "Refreshed $server from main and started it."
+      # tar exits 1 when a file changes while it is read, which a running server's do.
+      { tar -c --anchored --wildcards --no-wildcards-match-slash \
+          ${lib.escapeShellArgs (map (p: "--exclude=./${p}") (notCopied ++ [ "server.properties" ]))} \
+          -C ${main} . -C "$tmp" server.properties || [ $? = 1 ]; } |
+        runuser -u ${exp.user} -- env -i HOME=${exp.home} ${userEnv} \
+          ${lib.getExe receive} "$server" "''${ignored[@]}"
     '';
   };
 
