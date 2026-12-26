@@ -215,6 +215,7 @@ in
 
     claude.settings = {
       env.DISABLE_AUTOUPDATER = "1";
+      autoCompactWindow = 1000000;
 
       permissions = {
         defaultMode = "auto";
