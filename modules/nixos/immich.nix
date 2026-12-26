@@ -13,8 +13,15 @@ in
     mediaLocation = "/srv/immich";
     settings = {
       server.externalDomain = "https://${hostName}";
-      machineLearning.ocr.modelName = "ESLAV__PP-OCRv5_mobile";
-      ffmpeg.preset = "medium";
+      passkey.domain = "https://${hostName}";
+      machineLearning = {
+        clip.modelName = "ViT-B-16-SigLIP2__webli";
+        ocr.modelName = "ESLAV__PP-OCRv5_mobile";
+      };
+      ffmpeg = {
+        accel = "disabled";
+        preset = "medium";
+      };
     };
     package = pkgs-unstable.immich.overrideAttrs (old: {
       passthru = old.passthru // {

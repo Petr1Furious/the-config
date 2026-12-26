@@ -19,10 +19,14 @@ in
   config = {
     environment.systemPackages = [ t3code ];
 
+    # The Atuin daemon's socket is in the runtime dir, which otherwise exists only while logged in.
+    users.users.${user}.linger = true;
+
     systemd.services.t3code = {
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
+      environment.XDG_RUNTIME_DIR = "/run/user/1000";
       # home-manager's claude is a wrapper adding --plugin-dir (e.g. for skills, MCP servers)
       path = [
         "/etc/profiles/per-user/${user}"

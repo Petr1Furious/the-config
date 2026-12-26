@@ -21,6 +21,7 @@ in
       enter_accept = true;
       search_mode = "fulltext";
       sync_address = "https://atuin.petr1furious.me";
+      threads.enabled = true;
     };
   };
 
