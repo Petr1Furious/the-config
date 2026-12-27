@@ -3,6 +3,8 @@
   ...
 }:
 {
+  imports = [ ./power-button.nix ];
+
   boot = {
     kernelModules = [
       "vfio_pci"
