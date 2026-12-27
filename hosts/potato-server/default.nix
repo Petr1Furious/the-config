@@ -31,6 +31,7 @@
     ../../modules/nixos/nixarr.nix
     ../../modules/nixos/nextcloud.nix
     ../../modules/nixos/vaultwarden.nix
+    ../../modules/nixos/dawarich.nix
     ../../modules/nixos/gsim.nix
     ../../modules/nixos/atuin.nix
     ../../modules/nixos/top-match.nix

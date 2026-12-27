@@ -79,6 +79,10 @@ let
       url = "http://127.0.0.1:8222/alive";
     }
     {
+      service = "dawarich";
+      url = "http://127.0.0.1:3010/api/v1/ready";
+    }
+    {
       service = "atuin";
       url = "http://127.0.0.1:${toString config.services.atuin.port}/healthz";
     }
