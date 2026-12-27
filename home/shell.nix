@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   pkgs-unstable,
@@ -98,7 +99,8 @@ in
     ++ [
       {
         name = "powerlevel10k";
-        src = pkgs.zsh-powerlevel10k;
+        # TODO: remove once fixed in nixpkgs
+        src = inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.zsh-powerlevel10k;
         file = "share/zsh-powerlevel10k/powerlevel10k.zsh-theme";
       }
       {

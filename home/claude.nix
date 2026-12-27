@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   pkgs-unstable,
@@ -146,7 +147,8 @@ in
 
       mcpServers = {
         nixos = {
-          command = lib.getExe pkgs-unstable.mcp-nixos;
+          # TODO: remove once fixed in nixpkgs
+          command = lib.getExe inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.mcp-nixos;
         };
         context7 = {
           type = "http";

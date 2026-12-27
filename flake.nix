@@ -53,20 +53,7 @@
         };
 
       mkPkgsUnstable =
-        system:
-        (mkPkgs nixpkgs-unstable system).appendOverlays [
-          inputs.claude-code-nix.overlays.default
-          (_: prev: {
-            pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-              (_: pyPrev: {
-                # TODO: remove once fixed in nixpkgs
-                fastmcp = pyPrev.fastmcp.overridePythonAttrs (old: {
-                  disabledTests = (old.disabledTests or [ ]) ++ [ "test_storage_data_structure" ];
-                });
-              })
-            ];
-          })
-        ];
+        system: (mkPkgs nixpkgs-unstable system).extend inputs.claude-code-nix.overlays.default;
 
       commonSpecialArgs = {
         inherit inputs;
