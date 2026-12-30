@@ -10,6 +10,26 @@ lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     (writeShellScriptBin "timeout" ''
       exec ${coreutils}/bin/timeout "$@"
     '')
+    (writeShellScriptBin "airdrop" ''
+      case "$1" in
+        on) mode=Everyone ;;
+        off) mode=Off ;;
+        *) echo "usage: airdrop on|off" >&2; exit 1 ;;
+      esac
+      /usr/bin/defaults write com.apple.sharingd DiscoverableMode "$mode"
+      /usr/bin/killall sharingd
+    '')
+    (writeShellScriptBin "handoff" ''
+      case "$1" in
+        on) allowed=true ;;
+        off) allowed=false ;;
+        *) echo "usage: handoff on|off" >&2; exit 1 ;;
+      esac
+      for key in ActivityAdvertisingAllowed ActivityReceivingAllowed; do
+        /usr/bin/defaults -currentHost write com.apple.coreservices.useractivityd "$key" -bool "$allowed"
+      done
+      /usr/bin/killall useractivityd
+    '')
     ghostscript
     gh
     inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default

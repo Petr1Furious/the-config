@@ -12,6 +12,16 @@
     SKTeXEditorArguments = ''--headless -c "VimtexInverseSearch %line '%file'"'';
   };
 
+  launchd.user.agents.longcable.serviceConfig = {
+    ProgramArguments = [
+      "/usr/bin/open"
+      "-g"
+      "-a"
+      "Longcable"
+    ];
+    RunAtLoad = true;
+  };
+
   homebrew = {
     onActivation = {
       autoUpdate = true;
@@ -21,8 +31,11 @@
 
     casks = [
       "unmojang/unmojang/fjordlauncher"
+      "deskflow/tap/deskflow"
       "google-chrome"
+      "sapd/longcable/longcable"
       "macshot"
+      "moonlight"
       "notunes"
       "iina"
       "orbstack"
