@@ -4200,6 +4200,155 @@
       }
     },
     {
+      "id": 26,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "topmatch"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "type": "timeseries",
+      "title": "Пришли и ушли по дням (закончившие анкету)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "topmatch"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day', e.created_at, 'Europe/Moscow') AS time, count(DISTINCT e.user_id) FILTER (WHERE e.kind = 'registration_completed') AS \"Пришли\", count(DISTINCT e.user_id) FILTER (WHERE e.kind = 'paused') AS \"Поставили на паузу\", count(DISTINCT e.user_id) FILTER (WHERE e.kind = 'auto_paused') AS \"Автопауза\", count(DISTINCT e.user_id) FILTER (WHERE e.kind = 'blocked') AS \"Заблокировали бота\", count(DISTINCT e.user_id) FILTER (WHERE e.kind = 'profile_deleted') AS \"Удалили профиль\" FROM stats.events e JOIN (SELECT * FROM stats.people WHERE ('__all' IN ($city) OR city IN ($city)) AND (nullif('$max_age', '') IS NULL OR age <= nullif('$max_age', '')::int)) u ON u.id = e.user_id AND u.onboarded_at <= e.created_at WHERE e.kind IN ('registration_completed', 'paused', 'auto_paused', 'blocked', 'profile_deleted') AND (e.kind <> 'blocked' OR e.created_at = u.blocked_at) AND (e.kind NOT IN ('paused', 'auto_paused') OR u.paused AND NOT EXISTS (SELECT 1 FROM stats.events l WHERE l.user_id = e.user_id AND l.kind IN ('paused', 'auto_paused', 'resumed') AND l.created_at > e.created_at)) AND $__timeFilter(e.created_at) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "lineWidth": 1
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Пришли"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Поставили на паузу"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              },
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Автопауза"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c98500"
+                }
+              },
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Заблокировали бота"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9085e9"
+                }
+              },
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Удалили профиль"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e66767"
+                }
+              },
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Паузы и блокировки — только те, что ещё не сняты: кто вернулся, исчезает с графика. Уход, который сделала команда, не считается. Автопаузы — с 16.12."
+    },
+    {
       "type": "row",
       "title": "Воронка (все время)",
       "id": 12,
@@ -4208,7 +4357,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 58
       },
       "panels": []
     },
@@ -4222,7 +4371,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 49
+        "y": 59
       },
       "type": "bargauge",
       "title": "Воронка",
@@ -4677,7 +4826,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 49
+        "y": 59
       },
       "type": "barchart",
       "title": "Где сейчас те, кто заполняет анкету",
@@ -5131,7 +5280,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 59
+        "y": 69
       },
       "type": "piechart",
       "title": "Проверка анкет",
@@ -5592,7 +5741,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 59
+        "y": 69
       },
       "type": "piechart",
       "title": "Закончили анкету: кто остался",
@@ -6067,7 +6216,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 67
+        "y": 77
       },
       "panels": []
     },
@@ -6081,7 +6230,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 68
+        "y": 78
       },
       "type": "timeseries",
       "title": "Предложения по итогу",
@@ -6543,7 +6692,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 68
+        "y": 78
       },
       "type": "stat",
       "title": "Ответы на предложения",
@@ -6993,7 +7142,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 77
+        "y": 87
       },
       "type": "timeseries",
       "title": "Свидания по статусу (по дню мэтча)",
@@ -7455,7 +7604,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 77
+        "y": 87
       },
       "type": "timeseries",
       "title": "Оплаты, ₽ в день",
@@ -7917,7 +8066,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 86
+        "y": 96
       },
       "type": "row",
       "title": "Воронка подбора и анкеты по городам",
@@ -7934,7 +8083,7 @@
         "h": 10,
         "w": 16,
         "x": 0,
-        "y": 87
+        "y": 97
       },
       "type": "barchart",
       "title": "Воронка подбора по неделям отправки",
@@ -7983,7 +8132,7 @@
         "h": 10,
         "w": 8,
         "x": 16,
-        "y": 87
+        "y": 97
       },
       "type": "bargauge",
       "title": "«Да» на предложения по полу, %",
@@ -8067,7 +8216,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 97
+        "y": 107
       },
       "type": "barchart",
       "title": "Анкеты в подборе по городам: М и Ж",
