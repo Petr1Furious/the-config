@@ -2,6 +2,7 @@
 import argparse
 import ipaddress
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -16,7 +17,9 @@ from meowconnect.fetch import fetch_raw_responses
 URLTEST_INTERVAL = "3m"
 URLTEST_TOLERANCE = 200
 AUTOMATIC_OUTBOUND_TAG = "Automatic"
-SKIP_OUTBOUND_TYPES = frozenset({"direct", "block", "dns", "selector", "urltest"})
+# sing-box 1.14.5 raised its REALITY client version from 1.8.1 to 1.8.2, which
+# MeowConnect servers reject with "reality verification failed".
+REALITY_REJECTED_SINCE = (1, 14, 5)
 RUSSIAN_SERVER_NAME = "russia"
 ROUTING_MODES = frozenset({"all-except-ru", "all-including-ru", "blocked", "ru-only"})
 
@@ -67,6 +70,13 @@ def connection_names(connection: dict) -> set[str]:
     }
 
 
+def outbound_type_for(user_agent: str) -> str:
+    match = re.search(r"sing-box (\d+)\.(\d+)\.(\d+)", user_agent)
+    if match and tuple(map(int, match.groups())) < REALITY_REJECTED_SINCE:
+        return "vless"
+    return "hysteria2"
+
+
 def outbound_tag(connection: dict) -> str:
     gate_id = connection["id"]
     for key in ("name", "shortname"):
@@ -111,7 +121,9 @@ def gateway_addresses(connection: dict) -> list[str]:
     return sorted(addresses, key=address_sort_key)
 
 
-def extract_proxy_outbound(response: object, connection: dict, tag: str) -> dict:
+def extract_proxy_outbound(
+    response: object, connection: dict, tag: str, outbound_type: str
+) -> dict:
     gate_id = connection["id"]
     if not isinstance(response, dict):
         raise UnusableGate(
@@ -128,7 +140,7 @@ def extract_proxy_outbound(response: object, connection: dict, tag: str) -> dict
     for raw_outbound in outbounds:
         if not isinstance(raw_outbound, dict):
             continue
-        if raw_outbound.get("type") in SKIP_OUTBOUND_TYPES:
+        if raw_outbound.get("type") != outbound_type:
             continue
         outbound = deep_clone(raw_outbound)
         outbound["tag"] = tag
@@ -142,11 +154,13 @@ def extract_proxy_outbound(response: object, connection: dict, tag: str) -> dict
                 )
             outbound["server"] = candidates[0]
         return outbound
-    raise UnusableGate(f"server {gate_id} configuration has no proxy outbound")
+    raise UnusableGate(
+        f"server {gate_id} configuration has no {outbound_type} outbound"
+    )
 
 
 def build_meowconnect_outbounds(
-    raw: dict, server_names: list[str] | None, routing: str
+    raw: dict, server_names: list[str] | None, routing: str, outbound_type: str
 ) -> list[dict]:
     connections = raw.get("connections")
     responses = raw.get("responses")
@@ -201,7 +215,9 @@ def build_meowconnect_outbounds(
     skipped: list[str] = []
     for connection, tag, response in selected:
         try:
-            outbounds.append(extract_proxy_outbound(response, connection, tag))
+            outbounds.append(
+                extract_proxy_outbound(response, connection, tag, outbound_type)
+            )
         except UnusableGate as exc:
             skipped.append(f"{tag} ({exc})")
     if skipped:
@@ -740,6 +756,7 @@ class Handler(BaseHTTPRequestHandler):
                 raw,
                 server_names,
                 routing,
+                outbound_type_for(self.headers.get("User-Agent", "")),
             )
             generated_outbounds = build_proxy_outbounds(proxy_outbounds)
             set_generated_outbounds(cfg, generated_outbounds)
