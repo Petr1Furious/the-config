@@ -1,11 +1,11 @@
 {
   config,
   lib,
-  pkgs,
+  pkgs-unstable,
   ...
 }:
 let
-  t3code = pkgs.callPackage ./package.nix { };
+  inherit (pkgs-unstable) t3code;
   port = 3773;
   user = "petrtsopa";
   home = config.users.users.${user}.home;
@@ -35,7 +35,7 @@ in
       serviceConfig = {
         User = user;
         WorkingDirectory = home;
-        ExecStart = "${lib.getExe t3code} serve --host 127.0.0.1 --port ${toString port} ${home}";
+        ExecStart = "${lib.getExe' t3code "t3"} serve --host 127.0.0.1 --port ${toString port} ${home}";
         Restart = "on-failure";
       };
     };
